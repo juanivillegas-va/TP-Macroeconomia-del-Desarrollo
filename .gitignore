@@ -1,0 +1,7 @@
+# MATLAB / Octave
+*.asv
+*.mex*
+octave-workspace
+matlab/resultados/
+matlab/resultados_prueba/
+.DS_Store
