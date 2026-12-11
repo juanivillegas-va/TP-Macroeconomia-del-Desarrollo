@@ -14,8 +14,10 @@ Sebastián Litvak, Tomás Baigorria y Juan Ignacio Villegas.
 
 ```
 matlab/
-├── modelo_base/            el modelo de BKS (funciones)
-└── correr_modelo_base.m    paso 1: corre el modelo base
+├── modelo_base/             el modelo de BKS (funciones)
+├── persistencia/            punto 1: grilla de persistencias, tabla y gráfico
+├── correr_modelo_base.m     paso 1: corre el modelo base
+└── correr_persistencia.m    paso 2: mueve la persistencia
 ```
 
 El código corre en MATLAB y en Octave, sin toolboxes. Todo se corre desde la carpeta `matlab/`.
@@ -72,6 +74,58 @@ BKS, con ϕ = 0, obtienen −36% de PTF agregada, −26% en servicios y −55% e
 | γ | 0,89 | 0,895 | 10% de cierre anual |
 | β | 0,92 | 0,921 | tasa de interés de 4% |
 | Corte de la Pareto | — | 7,0 | 14 empleados por establecimiento en servicios |
+
+## Paso 2: mover la persistencia
+
+`correr_persistencia.m` repite el ejercicio del paso 1 para cada persistencia de la grilla (γ entre 0,75 y 0,99), con todos los demás parámetros fijos en la calibración. Para cada γ resuelve el modelo con crédito perfecto y con crédito malo, y mide cuánta PTF pierde cada sector. Después busca el umbral: la persistencia mínima para que la pérdida de cada sector quede por debajo de un corte (5%, 10%, 15% y 20%).
+
+```matlab
+correr_persistencia
+```
+
+Guarda en `resultados/` la tabla (`punto1.csv`, `punto1.mat`) y el gráfico (`punto1.png`). Con la grilla completa son 18 equilibrios: lleva horas en Octave y menos en MATLAB. Con `rapido = true` corre con grillas chicas y tres persistencias.
+
+Resultado con la grilla completa (pérdida de PTF con ϕ = 0,10 contra ϕ = 1):
+
+| γ | Años que dura una idea | Servicios | Industria |
+|---|---|---|---|
+| 0,75 | 4 | 30,5% | 57,2% |
+| 0,80 | 5 | 27,4% | 56,9% |
+| 0,85 | 6,7 | 23,5% | 56,3% |
+| 0,895 (calibrado) | 9,5 | 18,8% | 54,9% |
+| 0,92 | 12,5 | 15,5% | 53,2% |
+| 0,95 | 20 | 11,0% | 49,5% |
+| 0,97 | 33 | 7,1% | 44,1% |
+| 0,98 | 50 | 4,0% | 41,2% |
+| 0,99 | 100 | 1,0% | 36,5% |
+
+En servicios la pérdida baja del 10% cuando una idea dura unos 23 años (γ ≈ 0,956). En industria no baja del 10% ni con ideas que duran 100 años: el costo fijo exige tanta riqueza propia que el autofinanciamiento no alcanza.
+
+## Lo que falta (Tomás y Sebastián)
+
+### Punto 2: dinámica
+
+Hay que calcular la transición después de un shock sorpresivo y permanente a ϕ, con previsión perfecta, como en Buera y Shin (2013, apéndice B.2):
+
+1. Resolver los dos estados estacionarios, el inicial y el final, con `equilibrio.m`. El final da el valor v_T.
+2. Proponer caminos de precios (r_t, w_t, p_S,t) para t = 0, …, T, con T de 100 a 200 años.
+3. Hacia atrás, de t = T−1 a 0: con los precios de cada año armar `tablas.m` y dar un paso de Bellman con `mejora.m`, usando v_{t+1}. Así salen las políticas de ahorro de cada año.
+4. Hacia adelante, desde la distribución del estado estacionario inicial: aplicar un paso de la ley de movimiento por año. `distribucion.m` itera hasta la distribución estacionaria; para la transición hay que usar un solo paso (la misma matriz, aplicada una vez).
+5. Con `agregados.m` calcular los excesos de demanda de cada año, corregir los precios y volver al paso 3 hasta que todos los mercados se vacíen todos los años.
+
+Ojo: corregir los precios año por año converge lento. Conviene actualizar todo el camino de precios junto, con un método cuasi-Newton (Broyden).
+
+La velocidad se mide como en Moll (2014): los años que tarda la PTF de cada sector en hacer la mitad del camino al nuevo estado estacionario.
+
+Para chequear: con una versión anterior del código, un corte de crédito de ϕ = 1 a ϕ = 0,10 da que servicios se ajusta casi enseguida y que la PTF de la industria tarda 12 años en hacer la mitad del ajuste con γ = 0,895, 17 años con γ = 0,92 y 26 años con γ = 0,95.
+
+### Punto 3: Argentina
+
+El ϕ argentino es el que hace que el financiamiento externo sobre PIB del modelo (`medidas.m` lo calcula como `ExtFin_GDP`) iguale al dato. Para Argentina, el dato de BKS es 0,28 en 1991–2000. Se puede buscar con `fzero` sobre ϕ, resolviendo un equilibrio en cada evaluación.
+
+Ojo: con ϕ = 0,10 el modelo da 0,34, así que el ϕ argentino queda un poco por debajo de 0,10. Cerca de ϕ = 0 el equilibrio se vuelve difícil de encontrar: la tasa de interés se acerca a −δ.
+
+Después, con el código del punto 2, se puede simular una mejora del crédito desde el ϕ argentino y ver cuánto tarda cada sector en ajustarse.
 
 ## Referencias
 
