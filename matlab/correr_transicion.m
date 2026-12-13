@@ -22,12 +22,12 @@
 % Resultados: grilla chica -> resultados_prueba/transicion_chica/
 %             otras        -> resultados/transicion_<grilla>/
 
-grilla            = 'intermedia';
+grilla            = 'chica';
 prueba_quieta     = false;
 chequeo_horizonte = false;
-gammas            = 0.8952427665804356;
 phi_ini           = 1;
 phi_fin           = 0.10;
+gammas            = [0.8952427665804356 0.92 0.95];
 T                 = 125;
 T_chequeo         = 150;
 tol               = 5e-4;
