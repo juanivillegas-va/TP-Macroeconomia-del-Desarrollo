@@ -18,6 +18,13 @@
 %                      estacionario; se tiene que quedar ahi (una iteracion).
 %   chequeo_horizonte  true: para el primer gamma repite la transicion con
 %                      T = 150 y compara las vidas medias con T = 125.
+%   tol                tolerancia. Con la grilla intermedia el error puede
+%                      quedar oscilando cerca de 2e-3 en anios lejanos (mas
+%                      alla del 40) durante muchas iteraciones.
+%   retomar            true: si hay un checkpoint de una corrida anterior
+%                      (misma grilla, gamma y T), arranca desde ese camino de
+%                      precios. El checkpoint se guarda en cada iteracion, asi
+%                      que una corrida se puede cortar (Ctrl+C) y retomar.
 %
 % Resultados: grilla chica -> resultados_prueba/transicion_chica/
 %             otras        -> resultados/transicion_<grilla>/
@@ -25,12 +32,13 @@
 grilla            = 'chica';
 prueba_quieta     = false;
 chequeo_horizonte = false;
+retomar           = false;
 phi_ini           = 1;
 phi_fin           = 0.10;
 gammas            = [0.8952427665804356 0.92 0.95];
 T                 = 125;
 T_chequeo         = 150;
-tol               = 5e-4;
+tol               = 1e-3;   % con 5e-4 los numeros no cambian y tarda mas
 
 aqui = fileparts(mfilename('fullpath'));
 addpath(fullfile(aqui, 'modelo_base'), fullfile(aqui, 'transicion'));
@@ -70,7 +78,8 @@ for i = 1:numel(gammas)
         [fin, st] = evaluar(p1, gr, A.r, A.w, A.pS, st); fin.v = st.v;
     end
     fprintf('===== gamma %.3f: transicion (T = %d)\n', p.gamma, T);
-    [S, info] = transicion(p1, gr, ini, fin, pS_ref, op);
+    opi = con_checkpoint(op, salida, p.gamma, T, phi_ini, phi_fin, retomar);
+    [S, info] = transicion(p1, gr, ini, fin, pS_ref, opi);
     res(end + 1) = resumen(p.gamma, T, S, info);
 
     if chequeo_horizonte && i == 1 && ~prueba_quieta
@@ -78,7 +87,9 @@ for i = 1:numel(gammas)
         fprintf('===== gamma %.3f: transicion (T = %d, chequeo del horizonte)\n', p.gamma, T_chequeo);
         X0 = [S.r S.w S.pS];
         X0 = [X0; repmat([fin.r fin.w fin.pS], T_chequeo - T, 1)];
-        op2 = op; op2.T = T_chequeo; op2.X0 = X0;
+        op2 = con_checkpoint(op, salida, p.gamma, T_chequeo, phi_ini, phi_fin, retomar);
+        op2.T = T_chequeo;
+        if ~isfield(op2, 'X0') || isempty(op2.X0), op2.X0 = X0; end
         [S2, info2] = transicion(p1, gr, ini, fin, pS_ref, op2);
         res(end + 1) = resumen(p.gamma, T_chequeo, S2, info2);
     end
