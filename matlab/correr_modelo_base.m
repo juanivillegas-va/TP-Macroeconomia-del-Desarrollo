@@ -4,16 +4,24 @@
 % (phi = 1) y con credito malo (phi = 0.10), con la persistencia calibrada
 % (gamma = 0.895), y compara productividad por sector, como en BKS.
 %
-% Con la grilla completa cada equilibrio tarda unos minutos. Para probar que
-% todo anda, poner rapido = true (grillas chicas; los numeros cambian un poco).
+% Opciones (abajo):
+%   grilla   'chica' (80 x 21, segundos) o 'completa' (250 x 35, unos minutos
+%            por equilibrio; es la de los numeros del trabajo).
+%
+% Resultados: grilla chica -> resultados_prueba/modelo_base_chica/
+%             completa     -> resultados/modelo_base_completa/
 
-rapido = false;
+grilla = 'chica';
 
 aqui = fileparts(mfilename('fullpath'));
 addpath(fullfile(aqui, 'modelo_base'));
 
 prm = parametros();
-if rapido, prm.Na = 80; prm.Nz = 21; end
+switch grilla
+    case 'chica',    prm.Na = 80; prm.Nz = 21;
+    case 'completa'  % la de parametros.m
+    otherwise, error('grilla tiene que ser chica o completa');
+end
 gr = grillas(prm);
 
 % Benchmark con credito perfecto: precios para valuar el producto (como BKS)
@@ -52,6 +60,8 @@ fprintf('%-34s %10.2f %10.2f\n', 'Financiamiento externo / PIB', m1.ExtFin_GDP, 
 fprintf('%-34s %10.0e %10.0e\n', 'Error maximo de los mercados', i1.max_err, i0.max_err);
 fprintf('\nBKS (phi = 0 contra phi = 1): PTF agregada -36%%, servicios -26%%, industria -55%%.\n');
 
-salida = fullfile(aqui, 'resultados');
+if strcmp(grilla, 'chica'), base = fullfile(aqui, 'resultados_prueba'); else, base = fullfile(aqui, 'resultados'); end
+salida = fullfile(base, ['modelo_base_' grilla]);
 if ~exist(salida, 'dir'), mkdir(salida); end
 save(fullfile(salida, 'modelo_base.mat'), 'm1', 'm0', 'prm');
+fprintf('\nResultados en %s\n', salida);

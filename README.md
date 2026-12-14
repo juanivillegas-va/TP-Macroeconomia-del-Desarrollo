@@ -38,7 +38,7 @@ Los resultados van a `resultados/` y `resultados_prueba/`, que no se suben al re
 correr_modelo_base
 ```
 
-Con la grilla completa cada equilibrio tarda unos minutos. Para probar que todo anda, poné `rapido = true` al principio del script: usa grillas chicas y los números cambian un poco.
+Arriba del script se elige la grilla: `grilla = 'chica'` (por defecto: tarda segundos y los números cambian un poco) o `'completa'` (unos minutos por equilibrio; es la de la tabla de abajo). Los resultados van a `resultados_prueba/modelo_base_chica/` o a `resultados/modelo_base_completa/`.
 
 Resultado con la grilla completa:
 
@@ -91,15 +91,40 @@ BKS, con ϕ = 0, obtienen −36% de PTF agregada, −26% en servicios y −55% e
 correr_persistencia
 ```
 
-Guarda en `resultados/` la tabla (`punto1.csv`, `punto1.mat`) y el gráfico (`punto1.png`). Con la grilla completa son 18 equilibrios: lleva horas en Octave y menos en MATLAB. Con `rapido = true` corre con grillas chicas y tres persistencias.
+Opciones (al principio de `correr_persistencia.m`):
 
-Resultado con la grilla completa (pérdida de PTF con ϕ = 0,10 contra ϕ = 1):
+| Opción | Qué hace | Por defecto |
+|---|---|---|
+| `grilla` | `'chica'` (80 × 21) o `'completa'` (250 × 35, la de los números del trabajo) | `'chica'` |
+| `gammas` | persistencias a correr | 0,75 a 0,99 (9 valores) |
+| `phi_bajo` | crédito malo | 0,10 |
+| `recalibrar` | persistencias para el chequeo de robustez (ver abajo) | ninguna |
+| `continuacion` | pasos para mover β en ese chequeo (más pasos para γ muy alto) | 1 |
+
+Resultados: con grilla chica en `resultados_prueba/persistencia_chica/`, con la completa en `resultados/persistencia_completa/`. Guarda:
+
+- `punto1.csv` y `punto1.mat`: la tabla de pérdidas por persistencia (y en el `.mat`, todos los equilibrios);
+- `punto1_tabla.tex`: la tabla de pérdidas, lista para pegar en el Overleaf;
+- `punto1_calibracion.tex`: los momentos del benchmark (dato contra modelo), sacados del equilibrio con crédito perfecto y γ calibrado;
+- `punto1_perdidas.png`: el gráfico, con el mismo estilo que los del punto 2 (azul = servicios, naranja = industria).
+
+Con la grilla chica son unos 10 minutos. Con la completa son 18 equilibrios: unas 2 horas en Octave (menos en MATLAB).
+
+| Archivo | Qué hace |
+|---|---|
+| `persistencia/punto1.m` | Resuelve los equilibrios para cada γ, con ϕ = 1 y con `phi_bajo`, y arma la tabla de pérdidas. |
+| `persistencia/guardar_punto1.m` | Imprime y guarda la tabla, los umbrales, las tablas para el Overleaf y el gráfico. |
+| `persistencia/grafico_punto1.m` | El gráfico. |
+| `persistencia/robustez.m` | Chequeo de robustez: recalibra β para cada γ y repite la comparación. |
+| `persistencia/guardar_robustez.m` | Tabla de robustez (`punto1_robustez.tex`) y gráfico con los puntos recalibrados. |
+
+Resultado con la grilla completa, corrido con este código (pérdida de PTF con ϕ = 0,10 contra ϕ = 1):
 
 | γ | Años que dura una idea | Servicios | Industria |
 |---|---|---|---|
-| 0,75 | 4 | 30,5% | 57,2% |
+| 0,75 | 4 | 30,4% | 57,2% |
 | 0,80 | 5 | 27,4% | 56,9% |
-| 0,85 | 6,7 | 23,5% | 56,3% |
+| 0,85 | 6,7 | 23,5%* | 56,3%* |
 | 0,895 (calibrado) | 9,5 | 18,8% | 54,9% |
 | 0,92 | 12,5 | 15,5% | 53,2% |
 | 0,95 | 20 | 11,0% | 49,5% |
@@ -108,6 +133,20 @@ Resultado con la grilla completa (pérdida de PTF con ϕ = 0,10 contra ϕ = 1):
 | 0,99 | 100 | 1,0% | 36,5% |
 
 En servicios la pérdida baja del 10% cuando una idea dura unos 23 años (γ ≈ 0,956). En industria no baja del 10% ni con ideas que duran 100 años: el costo fijo exige tanta riqueza propia que el autofinanciamiento no alcanza.
+
+\* Con γ = 0,85 y crédito malo el equilibrio no baja de un error de 0,4% en los mercados (saltos de la grilla); el resto de los puntos cierra con error menor a 0,02%. Para estos puntos difíciles conviene `maxit = 15` y `maxit_hogares = 80` en las opciones de `punto1.m`.
+
+**Al mover γ cambian también otros momentos del benchmark** (comentario de Danilo: en BKS γ se calibra junto con los demás parámetros). `punto1_momentos.tex` lo muestra: con crédito perfecto, los tamaños casi no cambian (servicios entre 14,2 y 14,3 empleados; industria entre 45 y 50) y el empleo del 10% más grande tampoco (0,63). Lo que sí cambia es la tasa de cierre (de 24% con γ = 0,75 a 1% con γ = 0,99, por definición) y la tasa de interés (de 3,8% a 6,9%).
+
+**Chequeo de robustez: recalibrar.** Con crédito perfecto y dados los precios, la producción no depende de γ: si la tasa de interés sigue en 4%, los tamaños, el peso de la industria y el top 10% quedan iguales que en el benchmark. Recalibrar es entonces elegir β para cada γ de modo que r siga en 4% (`recalibrar` en `correr_persistencia.m`; la tasa de cierre no se puede mantener porque la fija γ). Con la grilla completa:
+
+| γ | β recalibrado | PTF servicios: todo fijo / recalibrado | PTF industria: todo fijo / recalibrado |
+|---|---|---|---|
+| 0,80 | 0,919 | 27,4% / 27,2% | 56,9% / 57,0% |
+| 0,95 | 0,928 | 11,0% / 11,3% | 49,5% / 49,8% |
+| 0,97 | 0,934 | 7,1% / 7,7% | 44,1% / 44,2% |
+
+Las pérdidas cambian menos de un punto. Con γ = 0,99 el β recalibrado es 0,946 y el equilibrio con crédito malo es muy difícil de resolver (conviene `continuacion` alto).
 
 ## Paso 3: la transición (punto 2)
 

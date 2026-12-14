@@ -10,17 +10,23 @@ function R = punto1(opciones)
 %     .phi_bajo credito malo (0.10 por defecto)
 %     .Na, .Nz  tamano de las grillas (250 y 35 por defecto; 80 y 21 para probar rapido)
 %     .tol      tolerancia de los mercados (1e-4)
+%     .maxit    iteraciones maximas de cada equilibrio (40). Con credito malo y
+%               persistencia baja hay puntos donde el error no baja de ~5e-3
+%               (saltos de la grilla): ahi se queda con el mejor punto.
+%     .maxit_hogares  tope de iteraciones del problema de ahorro (150 por
+%               defecto). Con 80 los puntos dificiles no se traban tanto.
 %     .salida   carpeta de resultados ('resultados')
 %
 %   Se corre desde correr_persistencia.m (que agrega las carpetas al path).
 if nargin < 1, opciones = struct(); end
 op = struct('gammas', [0.75 0.80 0.85 0.8952427665804356 0.92 0.95 0.97 0.98 0.99], ...
-            'phi_bajo', 0.10, 'Na', [], 'Nz', [], 'tol', 1e-4, 'salida', 'resultados', 'cortes', [0.05 0.10 0.15 0.20]);
+            'phi_bajo', 0.10, 'Na', [], 'Nz', [], 'tol', 1e-4, 'maxit', 40, 'salida', 'resultados', 'cortes', [0.05 0.10 0.15 0.20]);
 f = fieldnames(opciones);
 for i = 1:numel(f), op.(f{i}) = opciones.(f{i}); end
 if ~exist(op.salida, 'dir'), mkdir(op.salida); end
 
 prm0 = parametros();
+if isfield(op, 'maxit_hogares'), prm0.maxit_hogares = op.maxit_hogares; end
 if ~isempty(op.Na), prm0.Na = op.Na; end
 if ~isempty(op.Nz), prm0.Nz = op.Nz; end
 gr = grillas(prm0);
@@ -44,7 +50,7 @@ for p = 1:2
             prm = prm0; prm.gamma = gam(i); prm.phi = phis(p);
             fprintf('==> gamma %.3f phi %.2f\n', gam(i), phis(p));
             t = tic;
-            [A, st, info] = equilibrio(prm, gr, guess, st, op.tol);
+            [A, st, info] = equilibrio(prm, gr, guess, st, op.tol, op.maxit);
             m = medidas(prm, gr, A, pS_ref);
             m.gamma = gam(i); m.phi = phis(p);
             m.converged = info.converged; m.max_err = info.max_err; m.segundos = toc(t);
@@ -57,7 +63,7 @@ end
 
 % tabla de perdidas
 n = numel(gam);
-R.gamma = gam(:); R.anios = 1./(1 - gam(:));
+R.gamma = gam(:); R.anios = 1./(1 - gam(:)); R.phi_bajo = op.phi_bajo;
 campos = {'perdida_PTF_S', 'perdida_PTF_M', 'perdida_Y_S', 'perdida_Y_M', 'perdida_PIB', 'perdida_PTF'};
 for c = 1:numel(campos), R.(campos{c}) = zeros(n, 1); end
 R.finext_bajo = zeros(n, 1); R.r_bajo = zeros(n, 1); R.r_perfecto = zeros(n, 1); R.error = zeros(n, 1);
@@ -74,56 +80,13 @@ for i = 1:n
 end
 R.equilibrios = M;
 
-fprintf('\n gamma  anios | PTF serv  PTF ind | Y serv  Y ind |  PIB | FinExt/PIB | error\n');
-for i = 1:n
-    fprintf('%6.3f %6.1f | %7.1f%% %7.1f%% | %5.1f%% %5.1f%% | %4.1f%% | %6.2f | %.0e\n', R.gamma(i), R.anios(i), ...
-        100*R.perdida_PTF_S(i), 100*R.perdida_PTF_M(i), 100*R.perdida_Y_S(i), 100*R.perdida_Y_M(i), ...
-        100*R.perdida_PIB(i), R.finext_bajo(i), R.error(i));
-end
+% momentos de la calibracion (credito perfecto, gamma calibrado, r = 4%)
+o = vaciar_produccion(prm0, 0.04);
+R.calibracion = struct('gamma', prm0.gamma, 'size_S', o.size_S, 'size_M', o.size_M, ...
+    'manuf_share', o.manuf_share, 'exit', o.exit, 'top10', o.top10, 'r', 0.04, ...
+    'psi', prm0.psi, 'kappa_M', prm0.kappa_M, 'beta', prm0.beta, 'eta', prm0.eta, ...
+    'alpha_theta', prm0.alpha_theta, 'z_max', prm0.s_tail^(-1/prm0.eta), ...
+    'Na', prm0.Na, 'Nz', prm0.Nz);
 
-% umbrales: persistencia minima para que la perdida quede debajo de cada corte
-fprintf('\n');
-R.cortes = op.cortes(:);
-R.umbral_S = umbral(R.anios, R.perdida_PTF_S, op.cortes);
-R.umbral_M = umbral(R.anios, R.perdida_PTF_M, op.cortes);
-for k = 1:numel(op.cortes)
-    fprintf('corte %2.0f%% -> servicios: %s | industria: %s\n', 100*op.cortes(k), ...
-        texto_umbral(R.umbral_S(k), R.anios(end)), texto_umbral(R.umbral_M(k), R.anios(end)));
-end
-
-% guardar
-save(fullfile(op.salida, 'punto1.mat'), 'R', 'op');
-fid = fopen(fullfile(op.salida, 'punto1.csv'), 'w');
-fprintf(fid, 'gamma,anios,perdida_PTF_S,perdida_PTF_M,perdida_Y_S,perdida_Y_M,perdida_PIB,perdida_PTF,finext_bajo,r_bajo,r_perfecto,error\n');
-for i = 1:n
-    fprintf(fid, '%.6f,%.4f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.2e\n', R.gamma(i), R.anios(i), ...
-        R.perdida_PTF_S(i), R.perdida_PTF_M(i), R.perdida_Y_S(i), R.perdida_Y_M(i), R.perdida_PIB(i), ...
-        R.perdida_PTF(i), R.finext_bajo(i), R.r_bajo(i), R.r_perfecto(i), R.error(i));
-end
-fclose(fid);
-try
-    grafico_punto1(R, fullfile(op.salida, 'punto1.png'));
-catch err
-    fprintf('No se pudo hacer el grafico (%s). La tabla quedo guardada.\n', err.message);
-end
-end
-
-function u = umbral(anios, perdida, cortes)
-% interpolacion lineal en log(anios); NaN si no llega dentro de la grilla
-u = nan(numel(cortes), 1);
-for k = 1:numel(cortes)
-    i = find(perdida <= cortes(k), 1);
-    if isempty(i), continue; end
-    if i == 1, u(k) = anios(1); continue; end
-    t = (perdida(i-1) - cortes(k))/(perdida(i-1) - perdida(i));
-    u(k) = exp(log(anios(i-1)) + t*(log(anios(i)) - log(anios(i-1))));
-end
-end
-
-function s = texto_umbral(u, amax)
-if isnan(u)
-    s = sprintf('no llega (> %.0f anios)', amax);
-else
-    s = sprintf('%.0f anios (gamma %.3f)', u, 1 - 1/u);
-end
+guardar_punto1(R, op.salida, op.cortes);
 end
