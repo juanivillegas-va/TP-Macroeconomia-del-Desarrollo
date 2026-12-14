@@ -7,6 +7,7 @@ function guardar_punto1(R, salida, cortes)
 %   punto1_momentos.csv/.tex como cambian los momentos del benchmark (phi = 1)
 %                           al mover gamma con todo lo demas fijo
 %   punto1_perdidas.png     grafico (grafico_punto1.m)
+%   punto1_tasa.png         tasa de interes segun gamma (grafico_tasa.m)
 if nargin < 3, cortes = [0.05 0.10 0.15 0.20]; end
 if ~exist(salida, 'dir'), mkdir(salida); end
 n = numel(R.gamma);
@@ -103,6 +104,7 @@ end
 
 try
     grafico_punto1(R, salida);
+    grafico_tasa(R, salida);
 catch err
     fprintf('No se pudo hacer el grafico (%s). La tabla quedo guardada.\n', err.message);
 end

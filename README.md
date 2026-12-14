@@ -52,7 +52,9 @@ Resultado con la grilla completa:
 | Empleados por establecimiento, industria | 46,7 | 77,9 | |
 | Financiamiento externo / PIB | 2,24 | 0,34 | |
 
-BKS, con ϕ = 0, obtienen −36% de PTF agregada, −26% en servicios y −55% en industria. Usamos ϕ = 0,10 porque con ϕ = 0 el equilibrio queda en una esquina que el código no logra encontrar: los empleados ahorran pero nadie les puede pedir prestado, y la tasa de interés cae hasta −δ (hasta que dejan de ahorrar). No es que el equilibrio no exista, sino que numéricamente es muy inestable.
+BKS, con ϕ = 0, obtienen −36% de PTF agregada, −26% en servicios y −55% en industria. El mismo experimento, con ϕ casi cero, está en el paso 2 ("El experimento de BKS"): da −21% en servicios y −58% en industria.
+
+**La tasa de interés con poco crédito.** Con crédito malo los empresarios casi no pueden endeudarse, entonces sobra ahorro y la tasa cae: −4,3% con ϕ = 0,10 y −6,1% con ϕ = 0,01. Alquilar capital cuesta r + δ, y con ϕ chico la tasa queda por debajo de −δ = −6%. Antes `equilibrio.m` no dejaba que r baje de −δ (y `empresario.m` suponía r + δ > 0), y por eso con ϕ cerca de 0 el equilibrio no se encontraba. Ahora el piso de r es una opción (`prm.rmin`) y `empresario.m` acepta r + δ ≤ 0: en ese caso cada empresario usa todo el capital que le permite la restricción. Con ϕ = 0 exacto nadie puede endeudarse, lo que ahorran los empleados no tiene a quién financiar y el mercado de capitales no cierra (la tasa llega a −15% y sigue sin cerrar). Con ϕ = 0,01 el financiamiento externo ya es 4% del PIB (contra 224% con crédito perfecto): es autarquía en la práctica.
 
 ### Funciones del modelo base
 
@@ -100,6 +102,7 @@ Opciones (al principio de `correr_persistencia.m`):
 | `phi_bajo` | crédito malo | 0,10 |
 | `recalibrar` | persistencias para el chequeo de robustez (ver abajo) | ninguna |
 | `continuacion` | pasos para mover β en ese chequeo (más pasos para γ muy alto) | 1 |
+| `barrer_phi` | valores de ϕ para el experimento de BKS con la persistencia calibrada (ver abajo) | ninguno |
 
 Resultados: con grilla chica en `resultados_prueba/persistencia_chica/`, con la completa en `resultados/persistencia_completa/`. Guarda:
 
@@ -107,6 +110,8 @@ Resultados: con grilla chica en `resultados_prueba/persistencia_chica/`, con la 
 - `punto1_tabla.tex`: la tabla de pérdidas, lista para pegar en el Overleaf;
 - `punto1_calibracion.tex`: los momentos del benchmark (dato contra modelo), sacados del equilibrio con crédito perfecto y γ calibrado;
 - `punto1_perdidas.png`: el gráfico, con el mismo estilo que los del punto 2 (azul = servicios, naranja = industria).
+- `punto1_tasa.png`: la tasa de interés de equilibrio según γ, con crédito perfecto y con crédito malo (con `barrer_phi`, a la derecha, según ϕ);
+- con `barrer_phi`: `punto1_phi.csv`, `punto1_phi.mat` y `punto1_phi.tex`, la tabla del experimento de BKS.
 
 Con la grilla chica son unos 10 minutos. Con la completa son 18 equilibrios: unas 2 horas en Octave (menos en MATLAB).
 
@@ -117,6 +122,9 @@ Con la grilla chica son unos 10 minutos. Con la completa son 18 equilibrios: una
 | `persistencia/grafico_punto1.m` | El gráfico. |
 | `persistencia/robustez.m` | Chequeo de robustez: recalibra β para cada γ y repite la comparación. |
 | `persistencia/guardar_robustez.m` | Tabla de robustez (`punto1_robustez.tex`) y gráfico con los puntos recalibrados. |
+| `persistencia/grafico_tasa.m` | Gráfico de la tasa de interés (`punto1_tasa.png`). |
+| `persistencia/barrido_phi.m` | El experimento de BKS: con γ calibrado, baja ϕ desde 1 hasta casi 0. |
+| `persistencia/guardar_phi.m` | Tabla del barrido en ϕ (`punto1_phi.tex`) y gráfico de la tasa con los dos paneles. |
 
 Resultado con la grilla completa, corrido con este código (pérdida de PTF con ϕ = 0,10 contra ϕ = 1):
 
@@ -147,6 +155,20 @@ En servicios la pérdida baja del 10% cuando una idea dura unos 23 años (γ ≈
 | 0,97 | 0,934 | 7,1% / 7,7% | 44,1% / 44,2% |
 
 Las pérdidas cambian menos de un punto. Con γ = 0,99 el β recalibrado es 0,946 y el equilibrio con crédito malo es muy difícil de resolver (conviene `continuacion` alto).
+
+**Por qué sube la tasa con γ.** Con crédito perfecto, dados los precios, la producción no depende de γ: lo que cambia es el ahorro. Si una idea dura poco, el que tiene una buena idea sabe que esos ingresos son pasajeros y ahorra mucho para cuando la pierda; si dura mucho, el ingreso es casi permanente y ahorra menos. Menos ahorro, tasa más alta. Con crédito malo la tasa queda cerca de −4% y sube hacia 0 con ideas de 100 años, cuando la *misallocation* casi desaparece (`punto1_tasa.png`).
+
+**El experimento de BKS (ϕ → 0).** BKS comparan ϕ = 1 con ϕ = 0. Con `barrer_phi = [0.05 0.02 0.01]` (o la lista entera) se repite ese experimento con la persistencia calibrada. Cada equilibrio arranca del ϕ anterior. Grilla completa:
+
+| ϕ | Fin. externo / PIB | r | PTF servicios | PTF industria | PIB |
+|---|---|---|---|---|---|
+| 1 | 2,24 | 4,0% | – | – | – |
+| 0,10 | 0,34 | −4,3% | 18,8% | 54,9% | 49,1% |
+| 0,05 | 0,17 | −4,7% | 19,8% | 56,8% | 51,0% |
+| 0,02 | 0,07 | −5,2% | 20,4% | 57,9% | 52,1% |
+| 0,01 | 0,04 | −6,1% | 20,6% | 58,2% | 52,4% |
+
+Las pérdidas convergen: con ϕ = 0,01 la industria pierde 58% (BKS: 55%) y servicios 21% (BKS: 26%). La diferencia en servicios no viene de ϕ (de 0,10 a 0,01 suma 2 puntos). Tampoco viene de los parámetros: con los de la Tabla 2 de BKS (κ_M = 4,68, γ = 0,89, ψ = 0,91, β = 0,92) da 21,1% en servicios y 56,7% en industria. Tampoco es el shock logit: con `xi = 0.01` la pérdida no cambia. Lo que queda es la implementación numérica. El candidato principal es cómo se discretiza la Pareto de habilidades (corte y grilla), que BKS no detallan: con un corte más alto (z_max = 17 en vez de 7) las pérdidas se mueven varios puntos, pero los tamaños se van lejos de los datos. Con `barrer_phi` vacío no se corre (tarda unos 8 minutos por ϕ con la grilla completa).
 
 ## Paso 3: la transición (punto 2)
 

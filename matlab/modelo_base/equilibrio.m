@@ -9,6 +9,7 @@ if nargin < 7, verbose = true; end
 h = [0.002; 0.004; 0.004];
 maxstep = [0.01; 0.10; 0.10];
 rmin = -prm.delta + 1e-3;
+if isfield(prm, 'rmin'), rmin = prm.rmin; end   % piso de r (con phi = 0 puede hacer falta r < -delta)
 t0 = tic; nfev = 0;
 x = [max(guess(1), rmin); log(guess(2)); log(guess(3))];
 [f, A, st] = residuos(prm, gr, x, st); nfev = nfev + 1;

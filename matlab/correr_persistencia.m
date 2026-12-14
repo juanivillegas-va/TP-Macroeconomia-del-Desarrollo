@@ -10,13 +10,19 @@
 %   grilla     'chica' (80 x 21, unos minutos) o 'completa' (250 x 35, la de
 %              los numeros del trabajo: horas en Octave, menos en MATLAB).
 %   gammas     persistencias a correr.
-%   phi_bajo   credito malo (con phi = 0 el equilibrio es numericamente inestable).
+%   phi_bajo   credito malo. Con phi = 0 exacto nadie puede endeudarse y el
+%              mercado de capitales no cierra; phi = 0.01 ya es autarquia en la
+%              practica (ver barrido_phi.m).
 %   recalibrar persistencias para el chequeo de robustez: para cada una se elige
 %              beta para que r siga en 4% con credito perfecto y se repite la
 %              comparacion (robustez.m). Vacio = no se hace. Se agrega al grafico
 %              y a punto1_robustez.tex.
 %   continuacion pasos para mover beta en el chequeo de robustez (mas pasos
 %              para gamma muy alto, donde beta cambia mucho).
+%   barrer_phi valores de phi para el experimento de BKS con la persistencia
+%              calibrada: baja phi desde 1 hasta casi 0 y guarda la tasa de
+%              interes y las perdidas (punto1_phi.csv/.tex, y el panel derecho de
+%              punto1_tasa.png). Vacio = no se hace.
 %
 % Resultados: grilla chica -> resultados_prueba/persistencia_chica/
 %             completa     -> resultados/persistencia_completa/
@@ -26,6 +32,7 @@ gammas   = [0.75 0.80 0.85 0.8952427665804356 0.92 0.95 0.97 0.98 0.99];
 phi_bajo = 0.10;
 recalibrar = [];            % por ejemplo [0.85 0.95 0.99]
 continuacion = 1;
+barrer_phi = [];            % por ejemplo [0.75 0.5 0.3 0.2 0.1 0.05 0.03 0.02 0.01]
 
 aqui = fileparts(mfilename('fullpath'));
 addpath(fullfile(aqui, 'modelo_base'), fullfile(aqui, 'persistencia'));
@@ -49,4 +56,10 @@ if ~isempty(recalibrar)
     if isfield(op, 'Na'), opr.Na = op.Na; opr.Nz = op.Nz; end
     Q = robustez(recalibrar, opr);
     guardar_robustez(Q, R, op.salida);
+end
+
+if ~isempty(barrer_phi)
+    opp = struct('phis', barrer_phi, 'salida', op.salida);
+    if isfield(op, 'Na'), opp.Na = op.Na; opp.Nz = op.Nz; end
+    barrido_phi(opp);
 end

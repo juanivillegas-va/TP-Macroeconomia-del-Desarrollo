@@ -8,7 +8,11 @@ function [K, L, Y, PI, F] = empresario(p, z, a, w, r, delta, phi, kappa, alpha, 
 R = r + delta;
 b = alpha / (1 - theta);
 G = (1 - theta) * (p*z).^(1/(1 - theta)) * (theta/w)^(theta/(1 - theta));   % 1 x Nz
-ku = (b*G/R).^(1/(1 - b));                                                  % sin restriccion
+if R > 0
+    ku = (b*G/R).^(1/(1 - b));                                              % sin restriccion
+else
+    ku = Inf(size(G));     % alquilar capital no cuesta: se usa todo lo que permite la restriccion
+end
 Na = numel(a); Nz = numel(z);
 K = repmat(ku, Na, 1);
 F = true(Na, Nz);
@@ -23,6 +27,9 @@ if phi < 1
         kmin = repmat((phi*G*b/c1).^(1/(1 - b)), Na, 1);
         hmin = c1*kmin - phi*Gm.*kmin.^b;
         F = rhs >= hmin;
+        % cota finita con h(kbig) > rhs (sirve tambien si ku es infinito)
+        kbig = max((2*phi*Gm/c1).^(1/(1 - b)), 2*max(rhs, 0)/c1) + kmin;
+        kum = min(kum, kbig);
         hku = c1*kum - phi*Gm.*kum.^b;
         % raiz mayor, entre kmin y ku
         m1 = F & (hku > rhs) & (kum > kmin);
