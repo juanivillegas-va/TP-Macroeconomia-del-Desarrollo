@@ -17,9 +17,11 @@ matlab/
 ├── modelo_base/             el modelo de BKS (funciones)
 ├── persistencia/            punto 1: grilla de persistencias, tabla y gráfico
 ├── transicion/              punto 2: transición entre estados estacionarios
+├── argentina/               punto 3: ϕ de Argentina y cuánto pierde
 ├── correr_modelo_base.m     paso 1: corre el modelo base
 ├── correr_persistencia.m    paso 2: mueve la persistencia (punto 1)
-└── correr_transicion.m      paso 3: transición después de un shock al crédito (punto 2)
+├── correr_transicion.m      paso 3: transición después de un shock al crédito (punto 2)
+└── correr_argentina.m       punto 3: calibra ϕ para Argentina (3.2) y lo compara con ϕ = 1 (3.3)
 ```
 
 El código corre en MATLAB y en Octave, sin toolboxes. Todo se corre desde la carpeta `matlab/`: en MATLAB, `cd('...\TP-Macroeconomia-del-Desarrollo\matlab')` y después el nombre del script (o abrirlo y apretar Run).
@@ -225,36 +227,79 @@ Resultados (grilla intermedia; con la chica son casi iguales), en % de la brecha
 
 ### Punto 3: Argentina (Tomás)
 
-**3.1. El dato.** El financiamiento externo sobre PIB de Argentina con la definición de BKS (crédito privado + bonos privados + capitalización bursátil × 0,33, el cociente libro/mercado que usan ellos) es 0,28 en 1991–2000 según BKS. Chequear de dónde sale (Beck, Demirgüç-Kunt y Levine 2000, Financial Structure Database del Banco Mundial) y si conviene un período más reciente. Dejar anotada la fuente exacta para el Overleaf.
+**3.1. El dato.** El financiamiento externo sobre PIB de Argentina con la definición de BKS (crédito privado + bonos privados + capitalización bursátil × 0,33, el cociente libro/mercado que usan ellos) da **0,28 en 1991–2000**.
 
-**3.2. El ϕ argentino.** Es el ϕ con el que el financiamiento externo sobre PIB del modelo (`medidas.m`, campo `ExtFin_GDP`) iguala al dato. Con ϕ = 0,10 el modelo da 0,34, así que el ϕ argentino está por debajo de 0,10, donde el equilibrio cuesta más (la tasa de interés se acerca a −δ). Conviene barrer ϕ hacia abajo, usando cada solución como punto de partida de la siguiente, e interpolar:
+*La definición* está en la nota 9 de BKS (AER 2011; no está en el working paper de NBER). Usan datos de La Porta et al. (1998), Rajan y Zingales (1998) y Beck, Demirgüç-Kunt y Levine (2000), y multiplican la capitalización bursátil por 0,33, el cociente libro/mercado promedio, porque el valor contable es lo más parecido al capital financiado del modelo. No ajustan por crédito al consumo (en EE.UU. es el 9% del crédito privado en los 90). El paper no informa el valor de Argentina ni el período: el 0,28 sale de reconstruirlo. En los datos, EE.UU. da 2,5 (el modelo con ϕ = 1, 2,3) y los quintiles de países van de 0,1 a 2,1.
+
+*La reconstrucción*, con las series del Banco Mundial (Global Financial Development Database y WDI, bajadas de su API el 14/12/2026), está en `datos/financiamiento_externo_argentina.csv` (en % del PIB):
+
+| Componente | Código | Años |
+|---|---|---|
+| Crédito al sector privado | `FS.AST.PRVT.GD.ZS` (igual a `GFDD.DI.12` hasta 2017) | 1990–2025, falta 2018 |
+| Capitalización bursátil | `CM.MKT.LCAP.GD.ZS` (igual a `GFDD.DM.01`) | 1990–2022 |
+| Bonos privados domésticos | `GFDD.DM.03` | 2009–2020 |
+| Bonos privados internacionales | `GFDD.DM.05` | 1991–2020 |
+
+Promedios por período (crédito C, bolsa B, bonos domésticos D e internacionales I):
+
+| Período | C | B | C + 0,33 B | + D | + D + I |
+|---|---|---|---|---|---|
+| 1991–2000 | 20,2% | 15,3% | 0,25 | (sin dato) | **0,28** |
+| 2003–2007 | 11,2% | 23,6% | 0,19 | (sin dato) | 0,23 |
+| 2008–2015 | 13,8% | 10,6% | 0,17 | 0,21 | 0,22 |
+| 2016–2019 | 14,7% | 11,5% | 0,19 | 0,24 | 0,27 |
+| 2020–2022 | 14,0% | 8,4% | 0,17 | 0,22 | 0,27 |
+
+Para 1991–2000, crédito + 0,33 × bolsa + bonos da 0,285, así que el 0,28 se reproduce. Ojo con dos cosas:
+
+- **Los bonos de los 90.** Los bonos privados domésticos de esos años no están en la API. Están en el archivo de la Financial Structure Database (variable de bonos privados), que hay que bajar de la página del Banco Mundial. Sin bonos da 0,25 (cota inferior).
+- **Comparar períodos.** Los bonos domésticos aparecen recién en 2009, así que la única medida comparable entre períodos es C + 0,33 B (0,25 en los 90 y 0,17–0,19 después). Para esos valores el barrido tiene que llegar a ϕ = 0,04 (con la grilla chica, 0,17 corresponde a ϕ ≈ 0,05).
+
+Otra salvedad para el informe: en Argentina el crédito al consumo (tarjetas, personales) pesa más que el 9% de EE.UU., así que el crédito privado sobrestima el financiamiento a empresas. Se puede chequear con los datos del BCRA por tipo de préstamo.
+
+**3.2. El ϕ argentino.** Es el ϕ con el que el financiamiento externo sobre PIB del modelo (`medidas.m`, campo `ExtFin_GDP`) iguala al dato. Con ϕ = 0,10 el modelo da 0,34, así que el ϕ argentino está por debajo de 0,10, donde el equilibrio cuesta más (la tasa de interés se acerca a −δ).
+
+`correr_argentina.m` hace 3.2 y 3.3:
 
 ```matlab
-addpath('modelo_base');
-prm = parametros(); prm.Na = 80; prm.Nz = 21;     % grilla chica; sacar esta linea para la completa
-gr = grillas(prm);
-o = vaciar_produccion(prm, 0.04); pS_ref = o.pS;   % precios del benchmark para valuar el producto
-
-phis = 0.10:-0.01:0.03;
-EF = nan(size(phis)); R = nan(size(phis));
-guess = [-0.043 0.643 0.726]; st = [];
-for i = 1:numel(phis)
-    p = prm; p.phi = phis(i);
-    [A, st, info] = equilibrio(p, gr, guess, st);
-    m = medidas(p, gr, A, pS_ref);
-    EF(i) = m.ExtFin_GDP; R(i) = m.r;
-    fprintf('phi %.2f -> ExtFin/PIB %.3f | r %.4f | error %.1e\n', phis(i), EF(i), m.r, info.max_err);
-    guess = [A.r A.w A.pS];          % arrancar el proximo desde esta solucion
-end
-[EFs, ord] = sort(EF);
-phi_arg = interp1(EFs, phis(ord), 0.28)
+correr_argentina
 ```
 
-Probado con la grilla chica (barriendo 0,10, 0,08 y 0,06): converge sin problemas en los tres (error ≤ 7e-5) y da ExtFin/PIB de 0,337, 0,273 y 0,208, o sea **`phi_arg` ≈ 0,082 (preliminar)**. Las tasas de interés quedan entre −0,043 y −0,046.
+1. Resuelve el equilibrio con crédito perfecto (ϕ = 1), para comparar.
+2. Barre ϕ hacia abajo (`phis`), usando cada solución como punto de partida de la siguiente. Sale la curva de ϕ contra financiamiento externo / PIB.
+3. Para cada dato, interpola ϕ en la curva y lo confirma resolviendo el equilibrio en ese ϕ. Si el ratio del modelo queda a más de `tol_dato` del dato, corrige y vuelve a interpolar (`calibrar_phi.m`, hasta 4 intentos). Los ϕ que no convergen se avisan y no se usan para interpolar.
+4. Imprime y guarda la tabla de ϕ = 1 contra el ϕ argentino (3.3).
 
-Después confirmar resolviendo el equilibrio en `phi_arg` y chequeando que `ExtFin_GDP` dé 0,28 (si no, achicar el paso del barrido cerca de ese valor). Si algún ϕ no converge (`info.max_err` grande), probar otro punto de partida o sacar ese ϕ del barrido. Hacerlo primero con la grilla chica (unos 15 minutos) y después con la completa (unas horas).
+| Opción | Qué hace | Por defecto |
+|---|---|---|
+| `grilla` | `'chica'`, `'intermedia'` o `'completa'` | `'chica'` |
+| `datos`, `periodos` | financiamiento externo / PIB de Argentina y el nombre de cada período. Se pueden poner varios, uno por período: el barrido se hace una sola vez | 0,28 y `'1991-2000'` |
+| `phis` | barrido de ϕ, de mayor a menor. Tiene que llegar por debajo del dato más bajo: para datos más chicos, agregar ϕ más chicos | 0,10 a 0,05, de a 0,01 |
+| `tol_dato` | distancia máxima entre el ratio del modelo y el dato | 0,002 |
 
-**3.3. Cuánto pierde Argentina.** Con `phi_arg`, comparar con ϕ = 1 la PTF agregada y por sector, como la tabla del paso 1 (`correr_modelo_base.m` hace lo mismo con ϕ = 0,10: copiarlo cambiando ese valor).
+Resultados: con grilla chica en `resultados_prueba/argentina_chica/`, con las otras en `resultados/argentina_<grilla>/`. Guarda la tabla (`argentina_tabla.csv`), la curva (`argentina_curva.csv`: ratio, precios y PTF de cada ϕ), todo junto en `argentina.mat` y el gráfico de la curva con el dato (`argentina_curva.png`). Las funciones están en `argentina/`: `resolver_phi.m` (un equilibrio y sus medidas), `calibrar_phi.m`, `tabla_argentina.m` y `grafico_argentina.m`.
+
+Con la grilla completa tarda unos 32 minutos (4 a 5 minutos por equilibrio); con la chica, menos de 3. Resultado con la grilla completa; todos los ϕ convergen (error ≤ 6e-5):
+
+| ϕ | 0,10 | 0,09 | 0,08 | 0,07 | 0,06 | 0,05 |
+|---|---|---|---|---|---|---|
+| Financiamiento externo / PIB | 0,338 | 0,306 | 0,275 | 0,242 | 0,208 | 0,175 |
+| Tasa de interés | −0,043 | −0,044 | −0,044 | −0,045 | −0,046 | −0,047 |
+
+Interpolando sale ϕ = 0,0816, y el equilibrio en ese ϕ da exactamente 0,280: **ϕ argentino = 0,082** (con la grilla chica, 0,0822). En esta zona la curva es casi una recta.
+
+**3.3. Cuánto pierde Argentina.** Lo hace `correr_argentina.m` (tabla `argentina_tabla.csv`). Grilla completa, ϕ = 0,082 contra ϕ = 1:
+
+| | ϕ = 1 | ϕ = 0,082 | Cambio |
+|---|---|---|---|
+| Tasa de interés | 0,040 | −0,044 | |
+| PIB | 3,38 | 1,70 | −50% |
+| PTF agregada | 1,56 | 1,09 | −30% |
+| PTF servicios | 1,37 | 1,11 | −19% |
+| PTF industria | 1,55 | 0,69 | −56% |
+| Empleados por establecimiento, industria | 46,7 | 77,9 | |
+
+La grilla chica da lo mismo redondeado. Es casi igual que con ϕ = 0,10 (−29%, −19% y −55%, paso 1): en esta zona el financiamiento externo cambia mucho con ϕ, pero la PTF casi no se mueve. Entonces, aunque un error en el dato mueve bastante el ϕ, las pérdidas casi no cambian.
 
 **3.4. La transición argentina.** **La mejora tiene que ser parcial, no hasta ϕ = 1.** Con ϕ = 1 la restricción desaparece y la asignación es eficiente enseguida: no hay transición lenta de la PTF (solo se acumula capital). La transición lenta aparece solo si la restricción sigue activa. Por eso, como en Buera y Shin (2013), una mejora parcial, por ejemplo del ϕ argentino a 0,5 (y, si da el tiempo, a 0,3 para comparar). Con `correr_transicion.m`, cambiando arriba:
 
@@ -274,7 +319,7 @@ Ojo: el script usa como punto de partida del equilibrio `[-0.043 0.643 0.726]` p
 
 **3.8. El planteo.** La persistencia es un parámetro, no una política: no hablar de "mejorar la persistencia". Sí se puede argumentar que la inestabilidad macro argentina es consistente con una persistencia baja de la productividad, y que por eso la misma fricción financiera le cuesta más a la Argentina. Además, definir el benchmark contra el que se mide la pérdida argentina: EE.UU. (la calibración de BKS con ϕ = 1) o Argentina con crédito perfecto (su γ con ϕ = 1).
 
-Tiempos aproximados con grilla chica: 3.2 unos 15 minutos, 3.4 entre 30 y 60 minutos, 3.5 unos 30 minutos.
+Tiempos aproximados con grilla chica: 3.2 y 3.3 menos de 3 minutos (32 con la completa), 3.4 entre 30 y 60 minutos, 3.5 unos 30 minutos.
 
 ### Comentarios del profesor a tener en cuenta (para todos)
 
