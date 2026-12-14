@@ -31,6 +31,13 @@ function [S, info] = transicion(prm, gr, ini, fin, pS_ref, opciones)
 %       .amort    amortiguacion de la correccion (0.5)
 %       .X0       camino inicial de precios, T x 3 [r w pS]
 %       .maxstep  cambio maximo por iteracion de (r, log w, log pS) ([0.01 0.05 0.05])
+%       .suavizar peso de los anios vecinos al corregir precios (0.5): la
+%                 correccion de cada anio se promedia con la de los anios de al
+%                 lado, (1-s)*propia + s/2*(anterior + siguiente). Evita que la
+%                 correccion oscile anio contra anio. 0 = sin suavizar.
+%       .checkpoint  archivo .mat donde se guarda el camino de precios en cada
+%                 iteracion (variable Xg, T x 3 [r w pS]); '' = no guardar.
+%                 Sirve para cortar una corrida y retomarla con .X0 = Xg.
 %       .verbose  (true)
 %
 %   Salida S: caminos (T x 1) de precios, excesos de demanda, PTF por sector,
@@ -38,7 +45,7 @@ function [S, info] = transicion(prm, gr, ini, fin, pS_ref, opciones)
 
 if nargin < 6, opciones = struct(); end
 op = struct('T', 125, 'phi', [], 'tol', 1e-3, 'maxit', 300, 'amort', 0.5, ...
-            'X0', [], 'verbose', true, 'maxstep', [0.01, 0.05, 0.05]);
+            'X0', [], 'verbose', true, 'maxstep', [0.01, 0.05, 0.05], 'checkpoint', '', 'suavizar', 0.5);
 f = fieldnames(opciones);
 for i = 1:numel(f), op.(f{i}) = opciones.(f{i}); end
 T = op.T;
@@ -61,6 +68,7 @@ maxstep = op.maxstep(:)';
 t0 = tic;
 hist = zeros(op.maxit, 1);
 am = op.amort*ones(T, 3);       % amortiguacion por anio y mercado (adaptativa)
+best = struct('err', Inf, 'X', X);   % mejor camino encontrado
 Fprev = [];
 for it = 1:op.maxit
     [F, Ag, gs] = evaluar_camino(prm, gr, ini.g, fin.v, X, op.phi);
@@ -70,6 +78,13 @@ for it = 1:op.maxit
         [~, tpeor] = max(max(abs(F), [], 2));
         fprintf('  it %3d | error %.2e (anio %d) | K %.1e L %.1e S %.1e | %.0fs\n', it, err, tpeor - 1, ...
             max(abs(F(:, 1))), max(abs(F(:, 2))), max(abs(F(:, 3))), toc(t0));
+    end
+    if err < best.err
+        best.err = err; best.X = X;
+    end
+    if ~isempty(op.checkpoint)
+        Xg = [X(:, 1), exp(X(:, 2)), exp(X(:, 3))]; %#ok<NASGU>
+        save(op.checkpoint, 'Xg', 'it', 'err');
     end
     if err < op.tol, break; end
     % si el exceso de un anio cambia de signo (oscila), ese anio corrige mas
@@ -81,11 +96,25 @@ for it = 1:op.maxit
     end
     Fprev = F;
     dX = -am .* (F * Jinv');                      % T x 3
+    if op.suavizar > 0
+        sv = op.suavizar;
+        dX = (1 - sv)*dX + (sv/2)*([dX(1, :); dX(1:end-1, :)] + [dX(2:end, :); dX(end, :)]);
+    end
     sc = max(bsxfun(@rdivide, abs(dX), maxstep), [], 2);
     sc = max(sc, 1);
     dX = bsxfun(@rdivide, dX, sc);
     X = X + dX;
     X(:, 1) = max(X(:, 1), rmin);
+end
+% si no llego a la tolerancia, se queda con el mejor camino encontrado
+if err >= op.tol && best.err < err
+    X = best.X;
+    [F, Ag, gs] = evaluar_camino(prm, gr, ini.g, fin.v, X, op.phi);
+    err = max(abs(F(:)));
+end
+if err >= op.tol
+    fprintf('  AVISO: no llego a la tolerancia (%.0e) en %d iteraciones; se usa el mejor camino (error %.1e)\n', ...
+        op.tol, it, err);
 end
 info.error = err;
 info.converged = err < op.tol;

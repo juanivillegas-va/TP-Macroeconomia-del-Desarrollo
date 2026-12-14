@@ -123,7 +123,7 @@ Para cada γ de la lista:
 2. **La película.** `transicion.m` adivina un camino de precios (r, w, p_S) para cada año t = 0, …, T−1 y repite hasta que todos los mercados cierran todos los años:
    - **hacia atrás**, de T−1 a 0: con los precios de cada año, un paso de la ecuación de Bellman (`tablas.m` y `mejora.m`) usando el valor del año siguiente. Sale cuánto ahorra cada uno cada año;
    - **hacia adelante**, de 0 a T−1: arranca con la distribución de la foto inicial, calcula los excesos de demanda de capital, trabajo y servicios de cada año (`agregados.m`) y mueve a la gente un año (`paso_distribucion.m`);
-   - **corrige los precios** de cada año según el exceso de demanda de ese año, usando cómo responden los mercados a los precios en el estado final (un jacobiano "de corto plazo"). La corrección está amortiguada y es adaptativa: si en algún año el exceso cambia de signo entre iteraciones (oscila), ese año se corrige más suave.
+   - **corrige los precios** de cada año según el exceso de demanda de ese año, usando cómo responden los mercados a los precios en el estado final (un jacobiano "de corto plazo"). La corrección está amortiguada y es adaptativa: si en algún año el exceso cambia de signo entre iteraciones (oscila), ese año se corrige más suave. Además, la corrección de cada año se promedia con la de los años vecinos (opción `suavizar` de `transicion.m`, 0,5 por defecto), para que no oscile año contra año.
 3. **Las medidas.** Con `medidas.m`, PTF por sector, PIB, capital y financiamiento externo de cada año, y las vidas medias con `vida_media.m`.
 
 ### Opciones (al principio de `correr_transicion.m`)
@@ -133,22 +133,25 @@ Para cada γ de la lista:
 | `grilla` | `'chica'` (80 nodos de riqueza × 21 de talento), `'intermedia'` (150 × 27) o `'completa'` (250 × 35) | `'chica'` |
 | `prueba_quieta` | `true`: ϕ no cambia y la economía arranca en su estado estacionario. Tiene que quedarse quieta: una sola iteración, con el error del estado estacionario. **Correrlo primero cada vez que se toque el código.** | `false` |
 | `chequeo_horizonte` | `true`: repite el primer γ con T = 150 (arrancando del camino de T = 125) y pone las dos filas en la tabla. Si dan lo mismo, T = 125 alcanza. | `false` |
+| `retomar` | `true`: arranca desde el camino de precios guardado de una corrida anterior (misma grilla, γ, T y ϕ). En cada iteración se guarda un *checkpoint* en la carpeta de resultados, así que una corrida se puede cortar con Ctrl+C y retomar después sin perder lo avanzado. | `false` |
 | `phi_ini`, `phi_fin` | crédito antes y después del shock | 1 y 0,10 |
 | `gammas` | persistencias a correr | 0,895, 0,92 y 0,95 |
 | `T` | años de la transición | 125 |
-| `tol` | error máximo de los mercados en todos los años | 5e-4 |
+| `tol` | error máximo de los mercados en todos los años. Con la grilla chica, 1e-3 (con 5e-4 los números no cambian). Con la intermedia, 2e-3: el mercado de trabajo tiene un piso de ruido cerca de 1e-3 a 2e-3, porque grupos de gente cambian de ocupación de golpe. | 1e-3 |
 
-Resultados: con grilla chica en `resultados_prueba/transicion_chica/`, con las otras en `resultados/transicion_<grilla>/`. Guarda la tabla (`punto2.csv`), los caminos completos (`punto2.mat`, en `res(i).S`) y dos gráficos (`punto2_caminos.png`: PTF de cada sector año por año; `punto2_vida_media.png`: vida media contra persistencia). **Guarda después de cada γ**: si la corrida se corta, lo terminado no se pierde.
+Resultados: con grilla chica en `resultados_prueba/transicion_chica/`, con las otras en `resultados/transicion_<grilla>/`. Guarda la tabla (`punto2.csv`), los caminos completos (`punto2.mat`, en `res(i).S`) y tres gráficos (`punto2_caminos.png`: PTF de cada sector año por año, relativa al estado anterior al shock; `punto2_ajuste.png`: fracción del ajuste recorrida desde el año del shock, que muestra solo la velocidad; `punto2_vida_media.png`: vida media contra persistencia). **Guarda después de cada γ**: si la corrida se corta, lo terminado no se pierde.
 
 ### Cuánto tarda
 
-Lo caro es el paso de Bellman, que crece con (nodos de riqueza)² × (nodos de talento)². Una transición converge en unas 25 a 30 iteraciones.
+Lo caro es el paso de Bellman, que crece con (nodos de riqueza)² × (nodos de talento)².
 
-| Grilla | Por iteración (MATLAB) | Por γ | Uso |
-|---|---|---|---|
-| Chica | ~75 s | ~35 min | pruebas y presentación |
-| Intermedia | ~7–8 min (estimado) | ~3,5 h | números del trabajo final |
-| Completa | ~30 min (estimado) | ~14 h | inviable para varios γ |
+| Grilla | Por iteración (MATLAB) | Iteraciones | Por γ | Uso |
+|---|---|---|---|---|
+| Chica | ~75 s | 25–30 | ~35 min | pruebas |
+| Intermedia | 2,5–5 min (medido) | 40–70 | ~3 h | números del trabajo |
+| Completa | ~10–30 min (estimado) | ? | más de 10 h | inviable para varios γ |
+
+Con la grilla intermedia los tres γ corrieron en una noche (unas 8 horas). **Para corridas largas:** desactivar la suspensión de Windows (Configuración → Sistema → Inicio/apagado y suspensión → "Nunca", enchufada), no cerrar la tapa de la notebook y cerrar Chrome (con la memoria llena, cada iteración tarda el doble).
 
 Los estados estacionarios solos son rápidos con cualquier grilla (segundos con la chica, minutos con la completa).
 
@@ -159,41 +162,66 @@ Los estados estacionarios solos son rápidos con cualquier grilla (segundos con 
 | `transicion/transicion.m` | El motor: dadas las dos fotos, calcula el camino de precios que cierra todos los mercados todos los años. |
 | `modelo_base/paso_distribucion.m` | Un paso de la ley de movimiento de la distribución (la misma matriz que `distribucion.m`, aplicada una vez). |
 | `transicion/vida_media.m` | Años hasta que una variable hace la mitad del camino entre dos valores (interpola entre años). |
+| `transicion/con_checkpoint.m` | Arma el nombre del archivo de *checkpoint* y, si `retomar = true`, carga el camino guardado. |
 | `transicion/resumen.m` | Calcula e imprime las vidas medias de una transición. |
 | `transicion/guardar.m` | Imprime y guarda la tabla y los caminos. |
-| `transicion/grafico_punto2.m` | Los dos gráficos. |
+| `transicion/grafico_punto2.m` | Los tres gráficos. |
+| `transicion/evaluar_camino.m` | Excesos de demanda y agregados de cada año para un camino de precios dado (lo mismo que hace `transicion.m` en cada iteración). |
+| `transicion/descomponer.m` | Separa la pérdida de PTF de un año en mala asignación del capital y mala selección (ver paso 4). |
+| `transicion/grafico_descomposicion.m` | Los gráficos de la descomposición. |
 
-### Resultado con la grilla chica (preliminar)
+### Resultados
 
-Corte del crédito de ϕ = 1 a ϕ = 0,10. Años hasta la mitad del camino:
+Corte del crédito de ϕ = 1 a ϕ = 0,10. Años hasta la mitad del camino, **grilla intermedia** (entre paréntesis, la chica):
 
 | γ | Años que dura una idea | PTF industria | Capital | PTF servicios, desde el impacto | PTF industria, desde el impacto | Error |
 |---|---|---|---|---|---|---|
-| 0,895 | 9,5 | 12,2 | 15,1 | 28,6 | 16,9 | 5e-4 |
-| 0,92 | 12,5 | 16,2 | 18,6 | 24,8 | 22,1 | 1e-3 |
-| 0,95 | 20 | 26,2 | 29,4 | 10,5 | 33,9 | 9e-4 |
-
-(Las dos últimas filas se corrieron con la tolerancia vieja, 1e-3. Con γ = 0,895 bajar la tolerancia a 5e-4 no cambia ningún número.)
+| 0,895 | 9,5 | 11,8 (12,2) | 15,7 (15,1) | 29,9 (28,6) | 16,7 (16,9) | 1,7e-3 |
+| 0,92 | 12,5 | 16,1 (16,2) | 19,6 (18,6) | 29,2 (24,8) | 21,8 (22,1) | 1,9e-3 |
+| 0,95 | 20 | 25,8 (26,2) | 32,1 (29,4) | 10,9 (10,5) | 33,4 (33,9) | 1,95e-3 |
 
 Qué sale:
 
-- **Industria: el *trade-off* de Moll.** Con más persistencia pierde menos a largo plazo, pero tarda mucho más en llegar: 12, 16 y 26 años para la mitad del camino (la versión anterior del código daba 12, 17 y 26). En el año del shock cae poco (~10%); la pérdida viene de que la riqueza de los empresarios industriales se va desacumulando.
-- **Servicios: cae de más.** En el año del shock la PTF cae 24–30%, por debajo de su nuevo nivel de largo plazo, y después se recupera. Motivo: el salario cae de golpe y mucha gente poco talentosa se vuelve empresaria en servicios (con γ = 0,895 los empresarios de servicios pasan de 5,8% a 7,6% de la población en el impacto y vuelven con los años). Por eso la medida de Moll (mitad del camino desde el estado inicial) da 0 años para servicios: ya en el año 0 pasó la mitad. La medida útil es **desde el impacto**: la mitad del camino entre el valor del año 0 y el final.
-- **Capital:** 15 a 29 años, en el rango de Moll (15 a 25).
+- **Industria: el *trade-off* de Moll.** Con más persistencia pierde menos a largo plazo, pero tarda mucho más en llegar: 12, 16 y 26 años para la mitad del camino. En el año del shock cae poco (10–13%): la pérdida viene de que los empresarios industriales ricos van perdiendo su talento y los talentosos que los reemplazan no tienen la riqueza que exige el costo fijo. Es muy robusta a la grilla (cambia menos de medio año).
+- **Servicios: cae de más.** En el año del shock la PTF cae 23–30%, por debajo de su nuevo nivel de largo plazo, y después se recupera. Motivo: el salario cae de golpe y mucha gente poco talentosa se vuelve empresaria en servicios (con γ = 0,895, los empresarios de servicios pasan de 5,0% a 7,8% de la población en el impacto). Por eso la medida de Moll (mitad del camino desde el estado inicial) da 0 años para servicios. La medida útil es **desde el impacto**. Con más persistencia, servicios se recupera más rápido al principio y más lento después: en el gráfico de la fracción del ajuste, las curvas se cruzan cerca de los 36 años.
+- **Capital:** 16 a 32 años. Moll encuentra entre 15 y 25.
 
-**Cuidado al usar estos números:**
-- Son con la grilla chica. Hay quiebres en las curvas cerca del año 27 (γ = 0,895) y del 34 (γ = 0,92), en los dos sectores a la vez, que pueden ser de la grilla. Los números finales tienen que salir de la grilla intermedia.
-- En servicios con γ = 0,95 la mitad del camino desde el impacto es rápida (10,5 años) pero el resto es muy lento: mejor mostrar el gráfico que solo el número.
+**Pendiente: los quiebres.** Las curvas tienen un quiebre cerca del año 27 (γ = 0,895) y del 34 (γ = 0,92), en los dos sectores a la vez. **No son de la grilla**: están en los mismos años con la chica y con la intermedia. Coinciden con el momento en que la tasa de interés toca su mínimo (cerca de −4,9%, igual en los dos casos) y empieza a subir. Probablemente algún grupo cambia de comportamiento a ese nivel de tasa. Hay que entenderlo para el informe, porque afecta la vida media de servicios con γ = 0,92 (por eso cambia de 25 a 29 años entre grillas).
+
+**Si una corrida se traba** (el error oscila durante muchas iteraciones sin bajar): cortarla con Ctrl+C y volver a correrla con `retomar = true`. Ojo: al retomar, la amortiguación arranca de nuevo y el error sube unas iteraciones antes de volver a bajar.
+
+## Paso 4: la descomposición (capital contra selección)
+
+`correr_descomposicion.m` separa la pérdida de PTF de cada sector, año por año de la transición, en los dos canales de BKS (como su figura 4, pero en la dinámica). No vuelve a calcular la transición: toma los precios de `punto2.mat`, recalcula una vez los agregados de cada año (`evaluar_camino.m`) y calcula dos PTF contrafácticas (`descomponer.m`):
+
+- **Capital reasignado:** los mismos empresarios activos, con el mismo capital y trabajo del sector, repartidos de forma eficiente. La diferencia con la PTF observada es la **mala asignación del capital**.
+- **Capital y talento reasignados:** la misma cantidad de empresarios, pero los más talentosos de la población. La diferencia con la anterior es la **mala selección de quién opera**.
+
+Con rendimientos decrecientes, el reparto eficiente tiene forma cerrada (capital y trabajo proporcionales a z^(1/(1−α−θ))). Chequeo: con crédito perfecto las dos contrafácticas dan igual que la observada.
+
+Opciones arriba del script: `grilla` y `archivo` (el `punto2.mat` de la corrida). Tarda unos 10 minutos con la chica y 30 con la intermedia. Guarda `descomposicion.mat`, `descomposicion_caminos.png` y `descomposicion_partes.png` en la carpeta del archivo.
+
+Resultados (grilla intermedia; con la chica son casi iguales), en % de la brecha de PTF contra el estado anterior al shock:
+
+| Sector, γ = 0,895 | Año 0 | Año 10 | Año 30 | Largo plazo |
+|---|---|---|---|---|
+| Servicios: capital / selección | 81 / 12 | 86 / 13 | 93 / 14 | 107 / 15 |
+| Industria: capital / selección | 119 / 27 | 38 / 75 | 29 / 76 | 26 / 76 |
+
+- **A largo plazo coincide con BKS:** en servicios casi todo es capital (ellos: 90%); en la industria, más de la mitad es selección.
+- **Lo nuevo es la dinámica de la industria:** en el shock la pérdida es de capital (los mismos empresarios, de golpe restringidos); en unos 10 años la selección pasa a explicar el 70–75%. Con más persistencia ese giro es más lento (γ = 0,95: 69% a los 10 años, contra 75%).
+- Lo que no explican los dos canales (puede ser negativo) es el tercer canal de BKS: la cantidad de empresarios y su escala.
 
 ## Lo que falta
 
 ### Punto 2 (Sebastián)
 
 - [x] Programar la transición y probarla (se queda quieta; reproduce los números de la versión anterior).
-- [x] Correr los tres γ con grilla chica.
-- [ ] Correr con grilla intermedia (γ = 0,895 primero, después 0,92 y 0,95) y comparar con la chica.
+- [x] Correr los tres γ con grilla chica y con grilla intermedia.
+- [x] Descomposición capital contra selección en la transición.
+- [ ] Entender los quiebres de las curvas (mínimo de la tasa de interés).
 - [ ] Chequeo de horizonte: T = 150 contra T = 125.
-- [ ] Escribir la sección de dinámica y resultados en el Overleaf.
+- [ ] Escribir la sección de dinámica y resultados en el Overleaf, con los números de la grilla intermedia y la descomposición.
 
 ### Punto 3: Argentina (Tomás)
 
@@ -228,21 +256,31 @@ Después confirmar resolviendo el equilibrio en `phi_arg` y chequeando que `ExtF
 
 **3.3. Cuánto pierde Argentina.** Con `phi_arg`, comparar con ϕ = 1 la PTF agregada y por sector, como la tabla del paso 1 (`correr_modelo_base.m` hace lo mismo con ϕ = 0,10: copiarlo cambiando ese valor).
 
-**3.4. La transición argentina.** Con `correr_transicion.m`, cambiando arriba:
+**3.4. La transición argentina.** **La mejora tiene que ser parcial, no hasta ϕ = 1.** Con ϕ = 1 la restricción desaparece y la asignación es eficiente enseguida: no hay transición lenta de la PTF (solo se acumula capital). La transición lenta aparece solo si la restricción sigue activa. Por eso, como en Buera y Shin (2013), una mejora parcial, por ejemplo del ϕ argentino a 0,5 (y, si da el tiempo, a 0,3 para comparar). Con `correr_transicion.m`, cambiando arriba:
 
 ```matlab
 phi_ini = phi_arg;      % el valor de 3.2
-phi_fin = 1;            % mejora del credito (probar tambien un valor intermedio, por ejemplo 0.30)
+phi_fin = 0.5;          % mejora parcial del credito
 gammas  = 0.8952427665804356;
 ```
 
-Ojo: el script usa como punto de partida del equilibrio `[-0.043 0.643 0.726]` para cualquier ϕ < 1. Si `phi_fin` es intermedio y el equilibrio tarda o no converge, cambiar esa línea (`guess = ...`) por precios más cercanos. Con `phi_ini` bajo la transición puede necesitar más iteraciones que la del punto 2. Primero `prueba_quieta = true` con `phi_fin = phi_arg` para confirmar que se queda quieta.
+Ojo: el script usa como punto de partida del equilibrio `[-0.043 0.643 0.726]` para cualquier ϕ < 1, que es el de ϕ = 0,10. Para `phi_fin = 0.5` puede tardar o no converger: en ese caso, cambiar esa línea (`guess = ...`) por precios más cercanos (resolver antes el equilibrio con ϕ = 0,5 suelto y usar sus precios). Con `phi_ini` bajo la transición puede necesitar más iteraciones que la del punto 2. Primero `prueba_quieta = true` con `phi_fin = phi_arg` para confirmar que se queda quieta.
 
 **3.5. Robustez del punto 1.** Repetir `correr_persistencia.m` con el κ_M de BKS (4,68) en vez del nuestro (6,47), dejando todo lo demás fijo (en `parametros.m`, o en `punto1.m` después de `prm0 = parametros();`). Es un chequeo de sensibilidad, no una calibración nueva: con 4,68 la industria ya no tiene 47 empleados por establecimiento. La pregunta es si "la industria no baja del 10% de pérdida ni con γ = 0,99" depende de ese valor. Guardar en otra carpeta (opción `salida`) para no pisar los resultados.
 
 **3.6. Overleaf.** Sección de Argentina (dato, ϕ, pérdidas, transición) y tabla y gráfico del punto 1. Correcciones pendientes: mencionar que la elección de ocupación tiene un shock logit chico (`xi` en `parametros.m`, 5% del salario) que BKS no tienen, y cambiar "con ϕ = 0 no hay equilibrio" por "numéricamente inestable".
 
+**3.7. La persistencia argentina.** Calibrar un γ para Argentina con la tasa de salida de firmas (SIPA u OEDE, el Observatorio de Empleo y Dinámica Empresarial): la duración esperada de una idea es 1/(1 − γ), así que γ = 1 − tasa de salida anual. Con ese γ y el ϕ argentino, repetir 3.3 y 3.4.
+
+**3.8. El planteo.** La persistencia es un parámetro, no una política: no hablar de "mejorar la persistencia". Sí se puede argumentar que la inestabilidad macro argentina es consistente con una persistencia baja de la productividad, y que por eso la misma fricción financiera le cuesta más a la Argentina. Además, definir el benchmark contra el que se mide la pérdida argentina: EE.UU. (la calibración de BKS con ϕ = 1) o Argentina con crédito perfecto (su γ con ϕ = 1).
+
 Tiempos aproximados con grilla chica: 3.2 unos 15 minutos, 3.4 entre 30 y 60 minutos, 3.5 unos 30 minutos.
+
+### Comentarios del profesor a tener en cuenta (para todos)
+
+- **El eje del trabajo** es la interacción entre persistencia y sector, a la Moll: la industria necesita más escala, así que la persistencia debería importarle más, en el estado estacionario y en la transición. Ya aparece en los puntos 1 y 2 y en la descomposición.
+- **Al mover γ con todo lo demás fijo, también cambia la distribución de tamaños.** Hay que decirlo explícitamente en el informe (o recalibrar, si da el tiempo).
+- **La caída de activos** (tipo corralito 2001) queda como extensión secundaria: habría que definir si la caída es pareja para todos o no, porque el resultado depende de eso.
 
 ## Referencias
 
