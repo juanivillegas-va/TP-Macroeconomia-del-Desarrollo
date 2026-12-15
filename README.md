@@ -372,11 +372,95 @@ gammas  = 0.8952427665804356;
 
 Ojo: el script usa como punto de partida del equilibrio `[-0.043 0.643 0.726]` para cualquier ϕ < 1, que es el de ϕ = 0,10. Para `phi_fin = 0.5` puede tardar o no converger: en ese caso, cambiar esa línea (`guess = ...`) por precios más cercanos (resolver antes el equilibrio con ϕ = 0,5 suelto y usar sus precios). Con `phi_ini` bajo la transición puede necesitar más iteraciones que la del punto 2. Primero `prueba_quieta = true` con `phi_fin = phi_arg` para confirmar que se queda quieta.
 
+*Cómo se corrió.* Grilla chica, `phi_ini = 0.082`, `phi_fin = 0.5`, γ = 0,895 y T = 125. La prueba quieta con ϕ = 0,082 da una iteración con error 3,5e-5. Para ϕ = 0,5 se usó como punto de partida `[-0.0143 1.2951 0.9930]`, los precios de su estado estacionario con la grilla chica, que se sacan bajando ϕ de a poco desde 1 (con ϕ = 0,4: `[-0.0323 1.1480 0.9448]`; con ϕ = 0,3: `[-0.0368 0.9560 0.8690]`). En `correr_transicion.m`: `guess = @(phi) (phi >= 1)*[0.04 o.w o.pS] + (phi < 1 && phi >= 0.4)*[-0.0143 1.2951 0.9930] + (phi < 0.4)*[-0.043 0.643 0.726];`. Convergió en 51 iteraciones (1 h 50 min con otras corridas en paralelo), error 9e-4; el error oscila un buen rato entre 1e-3 y 6e-3 antes de bajar. Resultados en `resultados_prueba/transicion_argentina_chica/` (la carpeta de salida se cambió para no pisar la del punto 2).
+
+*Resultado (grilla chica, γ = 0,895).* Del ϕ argentino a ϕ = 0,5:
+
+| | Antes (ϕ = 0,082) | Año del shock | Máximo | Largo plazo (ϕ = 0,5) | Ganancia de largo plazo |
+|---|---|---|---|---|---|
+| PTF agregada | 1,098 | 1,339 | 1,452 (año 5) | 1,385 | +26% |
+| PTF servicios | 1,111 | 1,267 | 1,324 (año 5) | 1,254 | +13% |
+| PTF industria | 0,684 | 1,052 | 1,313 (año 4) | 1,249 | +83% |
+| PIB | 1,697 | 2,069 | | 2,800 | +65% |
+| Capital | 3,69 | 3,69 | | 8,26 | +124% |
+| Tasa de interés | −4,4% | 1,3% | 2,5% (año 5) | −1,4% | |
+
+Qué sale:
+
+- **La PTF responde enseguida.** En el año del shock la PTF agregada ya hizo el 84% del camino, y la industria el 65%. Con la medida de Moll (mitad del camino desde el estado inicial) da 0 años para la PTF de los dos sectores; desde el impacto, la industria tarda 0,7 años. Es la asimetría con el punto 2: un corte del crédito tarda 12 años en hacer la mitad del camino en la industria, porque los empresarios ricos sin talento siguen produciendo hasta que pierden la idea. Una mejora actúa enseguida, porque los talentosos que ya están pueden pedir prestado más desde el primer año.
+- **La PTF se pasa.** Desde el año 1 la PTF agregada está por encima de su nuevo largo plazo (servicios desde el año 0, industria desde el 2) y después baja despacio: el máximo es en el año 5, +32% contra el inicial y +5% contra el largo plazo, y en el año 40 todavía no terminó de bajar. Motivo: la tasa de interés salta de −4,4% a +1,3% y sube hasta 2,5%, porque hay mucha demanda de crédito y todavía poco capital. Con la tasa positiva, a los empresarios poco talentosos les conviene prestar en vez de producir: los empresarios pasan de 5,8% a 4,0% de la población en servicios y de 0,32% a 0,12% en industria (año 5), y quedan los más talentosos. A medida que se acumula capital la tasa baja a −1,4% y algunos vuelven a entrar (industria 0,14%).
+- **El PIB es más lento**, por el capital: el capital tarda 10,4 años en hacer la mitad del camino.
+- Por la sobrerreacción, la medida "desde el impacto" de servicios (35 años) no sirve: mide la vuelta desde el pico, no el ajuste.
+
 **3.5. Robustez del punto 1.** Repetir `correr_persistencia.m` con el κ_M de BKS (4,68) en vez del nuestro (6,47), dejando todo lo demás fijo (en `parametros.m`, o en `punto1.m` después de `prm0 = parametros();`). Es un chequeo de sensibilidad, no una calibración nueva: con 4,68 la industria ya no tiene 47 empleados por establecimiento. La pregunta es si "la industria no baja del 10% de pérdida ni con γ = 0,99" depende de ese valor. Guardar en otra carpeta (opción `salida`) para no pisar los resultados.
+
+*Resultado, grilla completa.* Pérdida de PTF con ϕ = 0,10 contra ϕ = 1.
+
+| γ | Años | Serv, κ_M 6,47 | Serv, κ_M 4,68 | Ind, κ_M 6,47 | Ind, κ_M 4,68 |
+|---|---|---|---|---|---|
+| 0,895 | 9,5 | 18,8% | 18,7% | 54,9% | 52,9% |
+| 0,92 | 12,5 | 15,5% | 15,5% | 53,2% | 51,2% |
+| 0,95 | 20 | 11,0% | 11,0% | 49,5% | 47,4% |
+| 0,97 | 33 | 7,1% | 8,6% | 44,1% | 29,4% |
+| 0,98 | 50 | 4,0% | 5,9% | 41,2% | 20,9% |
+| 0,99 | 100 | 1,0% | 2,6% | 36,5% | 12,1% |
+
+Hasta ideas de 20 años casi no cambia nada. Con más persistencia la industria pierde mucho menos con el costo fijo de BKS, pero igual no baja del 10% con γ = 0,99. Servicios cambia menos de dos puntos en todos los casos. Los datos están en `resultados/persistencia_kappa468/punto1_completa.csv`.
+
+*Cómo se corrió.* Con la grilla completa el equilibrio de γ = 0,85 con ϕ = 0,10 no convergió en casi tres horas, y como `punto1.m` guarda todo recién al final, la corrida se cortó. Los equilibrios de γ entre 0,895 y 0,99 se volvieron a resolver arrancando de los precios que ya había encontrado, con un error máximo de 7e-5. Para γ = 0,75 y 0,85 solo hay grilla chica (`resultados_prueba/persistencia_kappa468_chica/`), donde las pérdidas difieren en menos de tres puntos de las de κ_M = 6,47.
 
 **3.6. Overleaf.** Sección de Argentina (dato, ϕ, pérdidas, transición) y tabla y gráfico del punto 1. Correcciones pendientes: mencionar que la elección de ocupación tiene un shock logit chico (`xi` en `parametros.m`, 5% del salario) que BKS no tienen, y cambiar "con ϕ = 0 no hay equilibrio" por "numéricamente inestable".
 
-**3.7. La persistencia argentina.** Calibrar un γ para Argentina con la tasa de salida de firmas (SIPA u OEDE, el Observatorio de Empleo y Dinámica Empresarial): la duración esperada de una idea es 1/(1 − γ), así que γ = 1 − tasa de salida anual. Con ese γ y el ϕ argentino, repetir 3.3 y 3.4.
+**3.7. La persistencia argentina.** Calibrar un γ para Argentina con la tasa de cierre de empresas y, con ese γ, repetir 3.3 y 3.4.
+
+*El dato.* La OEDE (Observatorio de Empleo y Dinámica Empresarial, con datos del SIPA) publica las aperturas y cierres de empresas privadas empleadoras por provincia y sector (industria, comercio y servicios) para 1996–2016, junto con sus tasas, en el portal de datos abiertos del Ministerio de Producción (dataset "Indicadores de empresas privadas OEDE", archivos `empresas-provincial-letra-movilidad-anual.csv` y `empresas-provincial-letra-tasas-movilidad-anual.csv`; leídos el 14/12/2026, la página de la OEDE estaba caída). Sumando las provincias queda `datos/cierre_empresas_oede.csv`, con aperturas, cierres, el denominador de la tasa (cierres / tasa) y las tasas, por sector y para el total de los tres. La tabla tiene la tasa anual de cierre, promedio por período.
+
+| Período | Total | Industria | Comercio | Servicios |
+|---|---|---|---|---|
+| 1996–2000 | 16,8% | 14,2% | 20,5% | 15,8% |
+| 2003–2016 | 13,3% | 9,2% | 14,8% | 13,5% |
+| 2007–2016 | 14,1% | 9,7% | 15,7% | 14,2% |
+| 1996–2016 | **14,6%** | 11,0% | 16,8% | 14,3% |
+
+BKS calibran γ a una tasa de cierre de 10% (EE.UU.). En Argentina es más alta en todos los períodos, entre 13% y 17% para el total. Coincide con el 14,7% promedio 2007–2019 que informó el gobierno en 2026. Hay que tener en cuenta que una empresa "cierra" en el SIPA cuando deja de declarar empleados, lo que incluye las que pasan a la informalidad, así que la tasa puede sobrestimar los cierres reales. Y la industria cierra bastante menos que comercio y servicios, pero el modelo tiene un solo γ.
+
+*De la tasa de cierre a γ.* En el modelo la tasa de cierre no es 1 − γ sino (1 − γ) × f, con f = [N_S(1 − N_S) + N_M(1 − N_M)] / (N_S + N_M) y N_S, N_M las fracciones de empresarios de cada sector (`lado_produccion.m`; `calibracion.m` lo usa para el 10% de EE.UU.). Con ϕ = 1, f = 0,955; con el ϕ argentino, f = 0,944 (N_S = 5,9%, N_M = 0,3%, grilla completa). La tabla muestra el γ que sale de cada tasa.
+
+| Tasa de cierre | γ argentino | Años que dura una idea |
+|---|---|---|
+| 14,6% (1996–2016) | **0,845** | 6,5 |
+| 16,8% (1996–2000) | 0,822 | 5,6 |
+| 14,1% (2007–2016) | 0,851 | 6,7 |
+
+Contra 0,895 (9,5 años) de EE.UU. En el punto 1, con γ = 0,85 y ϕ = 0,10 servicios pierde 23,5% de PTF (18,8% con el γ de EE.UU.) e industria 56,3% (54,9%).
+
+*Correr con el γ argentino.* `correr_argentina.m` tiene la opción `gamma`, que resuelve ϕ = 1 y calibra el ϕ argentino con ese γ (resultados en `argentina_<grilla>_gamma<valor>/`). Con otro γ la curva de financiamiento externo se mueve, así que el ϕ argentino se recalibra.
+
+*Resultado (3.3 con γ = 0,845), grilla completa.* El ϕ argentino casi no cambia y queda en **0,083** (0,082 con el γ de EE.UU.), con un financiamiento externo de 0,280. La pérdida, en cambio, es mayor, sobre todo en servicios.
+
+| Pérdida contra ϕ = 1 | γ de EE.UU. (0,895) | γ argentino (0,845) |
+|---|---|---|
+| PIB | −49,8% | −54,3% |
+| PTF agregada | −29,8% | −33,7% |
+| PTF servicios | −19,1% | −24,3% |
+| PTF industria | −55,6% | −57,0% |
+
+Es lo que dice el punto 1. Con menos persistencia el autofinanciamiento alcanza para menos, y eso pega sobre todo en servicios, porque en industria la pérdida ya está cerca de su máximo. Con ϕ = 1 el γ casi no cambia la PTF (1,559 con γ = 0,845 y 1,560 con 0,895), porque sin fricción la asignación es eficiente con cualquier persistencia. Por eso, para la PTF, el benchmark de 3.8 da casi lo mismo, sea EE.UU. con ϕ = 1 o Argentina con ϕ = 1. Como chequeo, con γ = 0,845 y el ϕ argentino la tasa de cierre del modelo da 14,4%, contra 14,6% en los datos. La grilla chica da casi lo mismo, con diferencias de menos de un punto (−54,8%, −33,8%, −24,5% y −57,1%). Los resultados están en `resultados/argentina_completa_gamma0.845/`, y los de la grilla chica en `resultados_prueba/argentina_chica_gamma0.845/`.
+
+*Cómo se corrió la grilla completa.* Arrancando desde los precios de siempre (`guess = [-0.043 0.643 0.726]`), la barrida quedó trabada más de una hora en ϕ = 0,10. Hubo que relanzarla con `guess = [-0.0416 0.6062 0.7400]`, que son los precios de ϕ = 0,10 con γ = 0,845 en la grilla chica, y con `phis = 0.10:-0.01:0.07`. Aun así ϕ = 0,10 no convergió del todo (error 2,8e-4) y quedó afuera de la interpolación, que usó 0,08 y 0,09. Tardó casi dos horas.
+
+*Resultado (3.4 con γ = 0,845), preliminar.* La transición de ϕ = 0,083 a ϕ = 0,5 con la grilla chica (`correr_transicion.m` con `phi_ini = 0.083`, `phi_fin = 0.5` y `gammas = 0.845`) no llegó a la tolerancia. El camino de precios quedó en un ciclo, con un error que oscila entre 5,8e-3 y 8,5e-3 durante más de cien iteraciones, y con una corrección más suave (`amort = 0.2`) el ciclo fue el mismo. Los números salen de la iteración con menor error (6,1e-3, en el mercado de trabajo del año 3). En los demás años y mercados el error queda debajo de 0,35%.
+
+| | γ de EE.UU. | γ argentino |
+|---|---|---|
+| Ganancia de PTF de largo plazo | +26% | +30% |
+| Ganancia de PTF servicios / industria | +13% / +83% | +17% / +83% |
+| Ganancia de PIB | +65% | +70% |
+| Camino de la PTF hecho en el año del shock | 84% | 89% |
+| Mitad del camino del capital | 10,4 años | 9,5 años |
+| Brecha con ϕ = 1 recuperada | 62% | 58% |
+
+La historia es la misma que con el γ de EE.UU., un poco más marcada. La PTF se pasa de largo, con el máximo en el año 4, y la tasa salta de −4,3% a −0,4% y llega a 0,9% en el año 4. Con menos persistencia la mejora rinde algo más y el capital llega algo más rápido, como en Moll. Los caminos de la mejor iteración están en `resultados_prueba/transicion_argentina_gamma0.845_chica/preliminar/`.
 
 **3.8. El planteo.** La persistencia es un parámetro, no una política: no hablar de "mejorar la persistencia". Sí se puede argumentar que la inestabilidad macro argentina es consistente con una persistencia baja de la productividad, y que por eso la misma fricción financiera le cuesta más a la Argentina. Además, definir el benchmark contra el que se mide la pérdida argentina: EE.UU. (la calibración de BKS con ϕ = 1) o Argentina con crédito perfecto (su γ con ϕ = 1).
 

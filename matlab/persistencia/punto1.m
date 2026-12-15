@@ -15,12 +15,16 @@ function R = punto1(opciones)
 %               (saltos de la grilla): ahi se queda con el mejor punto.
 %     .maxit_hogares  tope de iteraciones del problema de ahorro (150 por
 %               defecto). Con 80 los puntos dificiles no se traban tanto.
+%     .kappa_M  costo fijo de la industria ([] = el de parametros.m). Para el
+%               chequeo de robustez con el valor de BKS (4.68): todo lo demas
+%               queda fijo, no es una calibracion nueva
 %     .salida   carpeta de resultados ('resultados')
 %
 %   Se corre desde correr_persistencia.m (que agrega las carpetas al path).
 if nargin < 1, opciones = struct(); end
 op = struct('gammas', [0.75 0.80 0.85 0.8952427665804356 0.92 0.95 0.97 0.98 0.99], ...
-            'phi_bajo', 0.10, 'Na', [], 'Nz', [], 'tol', 1e-4, 'maxit', 40, 'salida', 'resultados', 'cortes', [0.05 0.10 0.15 0.20]);
+            'phi_bajo', 0.10, 'Na', [], 'Nz', [], 'tol', 1e-4, 'maxit', 40, 'kappa_M', [], ...
+            'salida', 'resultados', 'cortes', [0.05 0.10 0.15 0.20]);
 f = fieldnames(opciones);
 for i = 1:numel(f), op.(f{i}) = opciones.(f{i}); end
 if ~exist(op.salida, 'dir'), mkdir(op.salida); end
@@ -29,9 +33,10 @@ prm0 = parametros();
 if isfield(op, 'maxit_hogares'), prm0.maxit_hogares = op.maxit_hogares; end
 if ~isempty(op.Na), prm0.Na = op.Na; end
 if ~isempty(op.Nz), prm0.Nz = op.Nz; end
+if ~isempty(op.kappa_M), prm0.kappa_M = op.kappa_M; end
 gr = grillas(prm0);
-pS_ref = vaciar_produccion(prm0, 0.04);       % precios del benchmark (credito perfecto)
-pS_ref = pS_ref.pS;
+o = vaciar_produccion(prm0, 0.04);            % precios del benchmark (credito perfecto)
+pS_ref = o.pS;
 
 g0 = prm0.gamma;
 gam = sort(op.gammas(:))';
@@ -41,6 +46,7 @@ gam = sort(op.gammas(:))';
 orden = {i0:numel(gam), i0:-1:1};
 phis = [1 op.phi_bajo];
 guess0 = [0.04 1.7755 1.1393; -0.043 0.643 0.726];
+if ~isempty(op.kappa_M), guess0(1, :) = [0.04 o.w o.pS]; end   % con otro kappa_M cambian los precios
 M = cell(numel(gam), 2);
 for p = 1:2
     for s = 1:2

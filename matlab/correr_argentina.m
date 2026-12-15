@@ -22,9 +22,14 @@
 %   tol_dato  distancia maxima entre el ratio del modelo y el dato.
 %   tol       error maximo de los mercados en cada equilibrio.
 %   detalle   true: imprime cada evaluacion de equilibrio.m.
+%   gamma     persistencia del talento. [] = la de parametros.m (EE.UU., 0.895).
+%             Para 3.7, el gamma argentino: phi = 1 y el phi argentino se
+%             resuelven con ese gamma (la comparacion es Argentina con su
+%             persistencia, con y sin friccion financiera).
 %
 % Resultados: grilla chica -> resultados_prueba/argentina_chica/
 %             otras        -> resultados/argentina_<grilla>/
+%             (con gamma: argentina_<grilla>_gamma<valor>/)
 %   argentina_curva.csv  el barrido (y los phi de la calibracion): ratio,
 %                        precios, PTF y error de cada phi
 %   argentina_tabla.csv  phi = 1 contra el phi de cada periodo
@@ -39,6 +44,7 @@ tol_dato = 0.002;
 tol      = 1e-4;
 maxit    = 4;       % intentos de calibrar_phi para acercarse al dato
 detalle  = false;
+gamma    = [];
 
 aqui = fileparts(mfilename('fullpath'));
 addpath(fullfile(aqui, 'modelo_base'), fullfile(aqui, 'argentina'));
@@ -53,6 +59,10 @@ switch grilla
 end
 if strcmp(grilla, 'chica'), base = fullfile(aqui, 'resultados_prueba'); else, base = fullfile(aqui, 'resultados'); end
 salida = fullfile(base, ['argentina_' grilla]);
+if ~isempty(gamma)
+    prm.gamma = gamma;
+    salida = sprintf('%s_gamma%.3f', salida, gamma);
+end
 if ~exist(salida, 'dir'), mkdir(salida); end
 
 gr = grillas(prm);
