@@ -249,7 +249,7 @@ Qué sale:
 - **Servicios: cae de más.** En el año del shock la PTF cae 23–30%, por debajo de su nuevo nivel de largo plazo, y después se recupera. Motivo: el salario cae de golpe y mucha gente poco talentosa se vuelve empresaria en servicios (con γ = 0,895, los empresarios de servicios pasan de 5,0% a 7,8% de la población en el impacto). Por eso la medida de Moll (mitad del camino desde el estado inicial) da 0 años para servicios. La medida útil es **desde el impacto**. Con más persistencia, servicios se recupera más rápido al principio y más lento después: en el gráfico de la fracción del ajuste, las curvas se cruzan cerca de los 36 años.
 - **Capital:** 16 a 32 años. Moll encuentra entre 15 y 25.
 
-**Pendiente: los quiebres.** Las curvas tienen un quiebre cerca del año 27 (γ = 0,895) y del 34 (γ = 0,92), en los dos sectores a la vez. **No son de la grilla**: están en los mismos años con la chica y con la intermedia. Coinciden con el momento en que la tasa de interés toca su mínimo (cerca de −4,9%, igual en los dos casos) y empieza a subir. Probablemente algún grupo cambia de comportamiento a ese nivel de tasa. Hay que entenderlo para el informe, porque afecta la vida media de servicios con γ = 0,92 (por eso cambia de 25 a 29 años entre grillas).
+**Los quiebres eran de la grilla de talento.** Las curvas de esta tabla tienen un quiebre cerca del año 27 (γ = 0,895) y del 34 (γ = 0,92). No vienen de la grilla de riqueza (aparecen igual con la chica y con la intermedia), sino de la de talento: `grilla_talento.m` junta al 70% menos talentoso en una sola celda, porque con crédito perfecto nunca son empresarios. Con crédito malo y la tasa cerca de −4,9%, a los ricos de esa celda les conviene operar, y como todos tienen el mismo talento entran todos el mismo año. Partiendo esa celda en cinco el quiebre desaparece y los resultados casi no cambian: ver el **paso 5**, que tiene los números que van al informe.
 
 **Si una corrida se traba** (el error oscila durante muchas iteraciones sin bajar): cortarla con Ctrl+C y volver a correrla con `retomar = true`. Ojo: al retomar, la amortiguación arranca de nuevo y el error sube unas iteraciones antes de volver a bajar.
 
@@ -275,6 +275,115 @@ Resultados (grilla intermedia; con la chica son casi iguales), en % de la brecha
 - **Lo nuevo es la dinámica de la industria:** en el shock la pérdida es de capital (los mismos empresarios, de golpe restringidos); en unos 10 años la selección pasa a explicar el 70–75%. Con más persistencia ese giro es más lento (γ = 0,95: 69% a los 10 años, contra 75%).
 - Lo que no explican los dos canales (puede ser negativo) es el tercer canal de BKS: la cantidad de empresarios y su escala.
 
+## Paso 5: la grilla de talento fina (los números del informe para el punto 2)
+
+### Por qué
+
+`modelo_base/grilla_talento.m` pone al 70% menos talentoso de la población en **una sola celda** (`s_hi = 0.30`; talento entre 1 y 1,28, nodo en 1,12). Con crédito perfecto está bien, porque nunca operan. Pero después del corte del crédito, con la tasa en −4,9%, a los ricos de esa celda les conviene montar una empresa aunque no tengan talento: en el año del shock son el 43% de los empresarios de servicios, y hacia el año 27 entran a la industria. Como en el modelo todos los de la celda tienen el mismo talento, entran **todos el mismo año**, y eso arma el quiebre de las curvas. El mecanismo es real (es el canal de selección de BKS); el escalón es de la discretización.
+
+### Qué cambia
+
+`grilla_fina/grilla_talento.m` parte esa celda en **cinco**, de igual ancho en talento (nodos entre 1,03 y 1,25). El resto de la grilla queda idéntico si se agregan 4 nodos por sector (21 → 25 en la chica, 27 → 31 en la intermedia), y el tamaño medio de empresa de la celda se conserva.
+
+**Con crédito perfecto los momentos calibrados son exactamente los mismos** (tamaños, peso de la industria, cierre, salario), así que no hay que recalibrar.
+
+Los archivos originales no se tocan. Los scripts nuevos ponen `grilla_fina/` adelante en el path mientras corren y la sacan al terminar:
+
+| Archivo | Qué hace |
+|---|---|
+| `grilla_fina/grilla_talento.m` | La grilla de talento con la celda de abajo partida en cinco. |
+| `correr_transicion_grilla_fina.m` | Igual que `correr_transicion.m`, con la grilla fina. Guarda en `transicion_<grilla>_grilla_fina<etiqueta>/`. Opción nueva: `etiqueta`, un sufijo para la carpeta (por ejemplo `'_argentina'`), para no pisar el punto 2. |
+| `correr_descomposicion_grilla_fina.m` | Igual que `correr_descomposicion.m`, con la grilla fina. |
+
+**Ojo:** si una corrida se corta con Ctrl+C, antes de correr cualquier otro script hay que ejecutar `rmpath(fullfile(pwd, 'grilla_fina'))`, para volver a la grilla original.
+
+### Convergencia con la grilla intermedia
+
+Con la grilla intermedia fina la transición oscila más que con la original: el error queda dando vueltas entre 3 y 10 × 10⁻³ en ciclos de unas 10 iteraciones, siempre en el mercado de trabajo y en años lejanos (35 a 120). Probablemente porque las cinco celdas nuevas tienen mucha gente casi indiferente entre operar y no, y cada una cambia de decisión en un año distinto. Se resolvió así: **tolerancia de 4e-3**, cortando con Ctrl+C justo después de una iteración con error bajo y retomando (`retomar = true`), que termina en la primera iteración. Con ese error las medidas no cambian (se comparó con la chica fina, que llegó a 1e-3).
+
+### Resultados (grilla intermedia fina, los que van al informe)
+
+Corte del crédito de ϕ = 1 a ϕ = 0,10:
+
+| γ | Años de una idea | Cambio en el año 0, servicios / industria | Años hasta quedar cerca del final, servicios / industria | Capital, vida media | Error |
+|---|---|---|---|---|---|
+| 0,895 | 9,5 | 156% / 24% | 50 / 36 | 15,7 | 3e-3 |
+| 0,92 | 12,5 | 171% / 23% | 59 / 45 | 19,6 | 4e-3 |
+| 0,95 | 20 | 209% / 21% | 88 / 70 | 32,2 | 4e-3 |
+
+"Cambio en el año 0" es la fracción del cambio total que ya ocurre en el año del shock (en servicios pasa de 100% porque se pasa de largo). "Cerca del final" es quedar a menos del 10% del cambio total, sin volver a salir. Estas medidas sirven para comparar sectores; la vida media (mitad del camino) sirve solo para comparar persistencias dentro de un sector, porque en la industria mide una caída y en servicios una recuperación.
+
+Vidas medias, para comparar con el paso 3: industria 11,5 / 15,6 / 25,3 años; capital 15,7 / 19,6 / 32,2; servicios desde el impacto 27,3 / 24,8 / 10,4. Industria y capital casi no cambian; servicios se recupera unos 3 o 4 años antes, porque ya no está el escalón.
+
+**Descomposición** (`correr_descomposicion_grilla_fina.m`), en % de la brecha de PTF:
+
+| | γ | Año 0 | Año 10 | Largo plazo |
+|---|---|---|---|---|
+| Industria, capital / selección | 0,895 | 117 / 27 | 38 / 75 | 25 / 76 |
+| | 0,92 | 115 / 25 | 38 / 72 | 23 / 78 |
+| | 0,95 | 109 / 22 | 37 / 68 | 19 / 80 |
+| Servicios, selección | los tres | 12 | 12–13 | 14–15 |
+
+**Otros resultados que no salen de la tabla:**
+
+- **El salario no se recupera:** cae 23% en el año del shock y sigue cayendo con el capital hasta perder 64%. Servicios se recupera porque salen los empresarios menos productivos (de 7,8% a 5,9% de la población) y los talentosos se autofinancian y crecen, no por el salario.
+- **Horizonte:** con la grilla chica fina y γ = 0,895, extender T de 125 a 150 años no cambia nada (diferencias menores a 0,003% en todas las variables).
+
+Resultados en `resultados/transicion_intermedia_grilla_fina/` (no se suben a GitHub).
+
+### Punto 3 con la grilla fina (Tomás)
+
+Las transiciones argentinas también van con la grilla fina. En `correr_transicion_grilla_fina.m` (el que está en GitHub tiene las opciones de la corrida intermedia del punto 2; hay que cambiarlas):
+
+```matlab
+grilla   = 'chica';
+phi_ini  = 0.082;
+phi_fin  = 0.5;
+gammas   = 0.8952427665804356;
+tol      = 1e-3;
+retomar  = false;
+etiqueta = '_argentina';
+```
+
+y reemplazar la línea `guess = ...` por la de Argentina:
+
+```matlab
+guess = @(phi) (phi >= 1)*[0.04 o.w o.pS] + (phi < 1 && phi >= 0.4)*[-0.0143 1.2951 0.9930] + (phi < 0.4)*[-0.043 0.643 0.726];
+```
+
+Tarda alrededor de 2 horas. Después, lo mismo con la persistencia argentina:
+
+```matlab
+phi_ini  = 0.083;
+gammas   = 0.845;
+etiqueta = '_argentina_gamma0.845';
+```
+
+Con la grilla original esta no convergió. Si se queda oscilando arriba de 1e-3: Ctrl+C justo después de una iteración con error bajo, `rmpath(fullfile(pwd, 'grilla_fina'))`, y volver a correr con `tol = 4e-3` y `retomar = true`.
+
+Resultados en `resultados_prueba/transicion_chica_grilla_fina_argentina/` y `..._argentina_gamma0.845/`.
+
+## Paso 6: extensión con economía abierta
+
+`correr_transicion_abierta.m` repite el corte del crédito del punto 2 en una economía pequeña y abierta: la tasa queda fija en la del estado inicial (r* = 3,84%), sin riesgo país; la industria es transable y los servicios no; la diferencia entre la riqueza de los hogares y el capital son activos externos netos (B = A − K), y la cuenta corriente y el saldo comercial salen como residuo. Solo se buscan el salario y el precio de servicios de cada año. Usa la grilla fina y guarda en `resultados_prueba/transicion_<grilla>_abierta/abierta.mat`.
+
+| Archivo | Qué hace |
+|---|---|
+| `economia_abierta/equilibrio_abierta.m` | Estado estacionario con la tasa fija (dos precios, dos mercados). |
+| `economia_abierta/transicion_abierta.m` | Copia de `transicion.m` con la tasa fija y sin la condición del mercado de capitales. |
+
+Resultados (grilla chica fina, γ = 0,895), largo plazo contra crédito perfecto:
+
+| | Cerrada | Abierta |
+|---|---|---|
+| Tasa | −4,4% | 3,84% |
+| Pérdida de PTF, industria | 54,8% | 8,7% |
+| Pérdida de PTF, servicios | 18,8% | 14,3% |
+| Pérdida de PIB | 49,7% | 34,7% |
+| Activos externos / PIB | 0 | 4,5 |
+
+Con la tasa fija ahorrar sigue rindiendo, los talentosos se autofinancian y no entran los ricos sin talento: la pérdida de la industria en la economía cerrada depende de que la tasa se desplome. Pero el capital se va al exterior de golpe (cae 66% en el año 0, porque en el modelo se alquila año a año, sin costos de ajuste) y el PIB cae igual. El país queda acreedor: en el estado estacionario la cuenta corriente es cero y el déficit comercial (~17% del PIB) es lo que cobra de intereses, NX = −r* B. Es la cota de movilidad perfecta del capital; con la elasticidad del spread a la deuda estimada para Argentina (García-Cicco, Pancrazi y Uribe, 2010) el país está mucho más cerca del caso cerrado.
+
 ## Lo que falta
 
 ### Punto 2 (Sebastián)
@@ -282,9 +391,12 @@ Resultados (grilla intermedia; con la chica son casi iguales), en % de la brecha
 - [x] Programar la transición y probarla (se queda quieta; reproduce los números de la versión anterior).
 - [x] Correr los tres γ con grilla chica y con grilla intermedia.
 - [x] Descomposición capital contra selección en la transición.
-- [ ] Entender los quiebres de las curvas (mínimo de la tasa de interés).
-- [ ] Chequeo de horizonte: T = 150 contra T = 125.
-- [ ] Escribir la sección de dinámica y resultados en el Overleaf, con los números de la grilla intermedia y la descomposición.
+- [x] Entender los quiebres de las curvas: eran de la celda inferior de la grilla de talento (paso 5).
+- [x] Transición y descomposición con la grilla de talento fina, grilla intermedia (paso 5).
+- [x] Chequeo de horizonte: T = 150 contra T = 125 (no cambia nada).
+- [x] Extensión con economía abierta y tasa fija (paso 6).
+- [ ] Escribir la sección de dinámica y resultados en el Overleaf, con los números de la grilla intermedia fina (paso 5) y la descomposición.
+- [ ] Escribir la extensión de economía abierta en el Overleaf.
 
 ### Punto 3: Argentina (Tomás)
 
