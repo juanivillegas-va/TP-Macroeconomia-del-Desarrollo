@@ -294,6 +294,8 @@ Los archivos originales no se tocan. Los scripts nuevos ponen `grilla_fina/` ade
 | `grilla_fina/grilla_talento.m` | La grilla de talento con la celda de abajo partida en cinco. |
 | `correr_transicion_grilla_fina.m` | Igual que `correr_transicion.m`, con la grilla fina. Guarda en `transicion_<grilla>_grilla_fina<etiqueta>/`. Opción nueva: `etiqueta`, un sufijo para la carpeta (por ejemplo `'_argentina'`), para no pisar el punto 2. |
 | `correr_descomposicion_grilla_fina.m` | Igual que `correr_descomposicion.m`, con la grilla fina. |
+| `correr_transicion_argentina_fina.m` | Las transiciones del punto 3 con la grilla fina (ver "Punto 3 con la grilla fina", más abajo). |
+| `correr_argentina.m` | El ϕ argentino y las pérdidas del punto 3. Usa la grilla fina por defecto (opción `talento_fino`). |
 
 **Ojo:** si una corrida se corta con Ctrl+C, antes de correr cualquier otro script hay que ejecutar `rmpath(fullfile(pwd, 'grilla_fina'))`, para volver a la grilla original.
 
@@ -333,35 +335,51 @@ Resultados en `resultados/transicion_intermedia_grilla_fina/` (no se suben a Git
 
 ### Punto 3 con la grilla fina (Tomás)
 
-Las transiciones argentinas también van con la grilla fina. En `correr_transicion_grilla_fina.m` (el que está en GitHub tiene las opciones de la corrida intermedia del punto 2; hay que cambiarlas):
+Todo el punto 3 se volvió a correr con la grilla fina, y estos son los números que van al informe. Cambian muy poco respecto de la grilla original, menos de 0,2 puntos en las pérdidas y en las ganancias de la transición. Las secciones 3.1 a 3.8 de "Lo que falta" quedan como registro de cómo se llegó, con los números de la grilla original.
 
-```matlab
-grilla   = 'chica';
-phi_ini  = 0.082;
-phi_fin  = 0.5;
-gammas   = 0.8952427665804356;
-tol      = 1e-3;
-retomar  = false;
-etiqueta = '_argentina';
+**Estados estacionarios.** `correr_argentina.m` usa la grilla fina por defecto (opción `talento_fino`) y guarda en carpetas que terminan en `_grilla_fina`. Las opciones se pueden fijar al llamarlo, sin editar el archivo. Para la grilla completa, con la persistencia de EE.UU. y con la argentina,
+
+```
+matlab -batch "grilla = 'completa'; correr_argentina"
+matlab -batch "grilla = 'completa'; gamma = 0.845; guess_barrido = [-0.0416 0.6062 0.7400]; phis = 0.10:-0.01:0.07; correr_argentina"
 ```
 
-y reemplazar la línea `guess = ...` por la de Argentina:
+La segunda arranca el barrido desde los precios de ϕ = 0,10 con γ = 0,845, porque desde los de siempre se traba (ver 3.7). Tardaron 54 minutos y 3 horas y 20 minutos, con otras corridas en paralelo. Con γ = 0,845, ϕ = 0,10 no convergió del todo (error 2,6e-4) y quedó afuera de la interpolación, igual que con la grilla original. La tabla muestra la pérdida contra ϕ = 1 con la grilla completa.
 
-```matlab
-guess = @(phi) (phi >= 1)*[0.04 o.w o.pS] + (phi < 1 && phi >= 0.4)*[-0.0143 1.2951 0.9930] + (phi < 0.4)*[-0.043 0.643 0.726];
+| | γ de EE.UU., original | γ de EE.UU., fina | γ argentino, original | γ argentino, fina |
+|---|---|---|---|---|
+| ϕ argentino | 0,0816 | 0,0816 | 0,0830 | 0,0830 |
+| PIB | −49,8% | −49,8% | −54,3% | −54,3% |
+| PTF agregada | −29,8% | −29,8% | −33,7% | −33,7% |
+| PTF servicios | −19,1% | −19,3% | −24,3% | −24,5% |
+| PTF industria | −55,6% | −55,4% | −57,0% | −56,8% |
+| Tasa de interés con el ϕ argentino | −4,4% | −4,5% | −4,3% | −4,4% |
+| Empleados por establecimiento, industria | 77,9 | 77,7 | 69,5 | 69,0 |
+
+Con ϕ = 1 las dos grillas dan exactamente lo mismo. La grilla chica fina da ϕ = 0,0820 y 0,0830, con pérdidas a menos de un punto de las de la completa. Resultados en `resultados/argentina_completa_grilla_fina/` y `resultados/argentina_completa_gamma0.845_grilla_fina/`, y los de la chica en `resultados_prueba/`.
+
+**Transiciones.** `correr_transicion_argentina_fina.m` es una copia de `correr_transicion_grilla_fina.m` con las opciones de Argentina (ϕ de 0,082 a 0,5, el `guess` de 3.4 y la etiqueta `'_argentina'`), así no se tocan las del punto 2. Las opciones también se fijan al llamarlo.
+
+```
+matlab -batch "correr_transicion_argentina_fina"
+matlab -batch "phi_ini = 0.083; gammas = 0.845; etiqueta = '_argentina_gamma0.845'; correr_transicion_argentina_fina"
 ```
 
-Tarda alrededor de 2 horas. Después, lo mismo con la persistencia argentina:
+Con γ = 0,895 convergió en 51 iteraciones (1 hora y media), con error 9e-4. Con γ = 0,845 quedó en el mismo ciclo que con la grilla original. Desde la iteración 26 el error va de 6,0e-3 a 9,7e-3, en el mercado de trabajo de los años 2 y 3. Se cortó justo después de la iteración 72 (error 6,15e-3) y se retomó con `retomar = true` y `tol = 6.5e-3`, que termina en la primera iteración y guarda ese camino. Sigue siendo preliminar. La tabla es con la grilla chica.
 
-```matlab
-phi_ini  = 0.083;
-gammas   = 0.845;
-etiqueta = '_argentina_gamma0.845';
-```
+| | γ de EE.UU., original | γ de EE.UU., fina | γ argentino, original | γ argentino, fina |
+|---|---|---|---|---|
+| Ganancia de PTF de largo plazo | +26,2% | +26,1% | +29,7% | +29,6% |
+| Ganancia de PTF servicios | +12,8% | +13,1% | +17,1% | +16,8% |
+| Ganancia de PTF industria | +82,6% | +81,6% | +82,7% | +82,9% |
+| Ganancia de PIB | +65,0% | +64,9% | +70,3% | +69,6% |
+| Camino de la PTF hecho en el año del shock | 84% | 84% | 89% | 89% |
+| Camino del PIB hecho en el año del shock | 34% | 34% | 38% | 38% |
+| Años hasta la mitad del camino, capital | 10,4 | 10,4 | 9,5 | 9,3 |
+| Brecha con ϕ = 1 recuperada | 62% | 62% | 58% | 58% |
+| Error del camino de precios | 9e-4 | 9e-4 | 6,1e-3 | 6,1e-3 |
 
-Con la grilla original esta no convergió. Si se queda oscilando arriba de 1e-3: Ctrl+C justo después de una iteración con error bajo, `rmpath(fullfile(pwd, 'grilla_fina'))`, y volver a correr con `tol = 4e-3` y `retomar = true`.
-
-Resultados en `resultados_prueba/transicion_chica_grilla_fina_argentina/` y `..._argentina_gamma0.845/`.
+Resultados en `resultados_prueba/transicion_chica_grilla_fina_argentina/` y `..._argentina_gamma0.845/`. La robustez con el κ de BKS (3.5) sigue con la grilla original, como el resto del punto 1.
 
 ## Paso 6: extensión con economía abierta
 
@@ -399,6 +417,8 @@ Con la tasa fija ahorrar sigue rindiendo, los talentosos se autofinancian y no e
 - [ ] Escribir la extensión de economía abierta en el Overleaf.
 
 ### Punto 3: Argentina (Tomás)
+
+Los números de esta parte son con la grilla de talento original. Los del informe, con la grilla fina, están en el paso 5 ("Punto 3 con la grilla fina").
 
 **3.1. El dato.** El financiamiento externo sobre PIB de Argentina con la definición de BKS (crédito privado + bonos privados + capitalización bursátil × 0,33, el cociente libro/mercado que usan ellos) da **0,28 en 1991–2000**.
 
@@ -449,8 +469,13 @@ correr_argentina
 | `datos`, `periodos` | financiamiento externo / PIB de Argentina y el nombre de cada período. Se pueden poner varios, uno por período: el barrido se hace una sola vez | 0,28 y `'1991-2000'` |
 | `phis` | barrido de ϕ, de mayor a menor. Tiene que llegar por debajo del dato más bajo: para datos más chicos, agregar ϕ más chicos | 0,10 a 0,05, de a 0,01 |
 | `tol_dato` | distancia máxima entre el ratio del modelo y el dato | 0,002 |
+| `gamma` | la persistencia (ver 3.7). Vacío deja la de `parametros.m` | vacío |
+| `talento_fino` | `true` usa la grilla de talento fina del paso 5 | `true` |
+| `guess_barrido` | precios (r, w, pS) de partida del barrido de ϕ | `[-0.043 0.643 0.726]` |
 
-Resultados: con grilla chica en `resultados_prueba/argentina_chica/`, con las otras en `resultados/argentina_<grilla>/`. Guarda la tabla (`argentina_tabla.csv`), la curva (`argentina_curva.csv`: ratio, precios y PTF de cada ϕ), todo junto en `argentina.mat` y el gráfico de la curva con el dato (`argentina_curva.png`). Las funciones están en `argentina/`: `resolver_phi.m` (un equilibrio y sus medidas), `calibrar_phi.m`, `tabla_argentina.m` y `grafico_argentina.m`.
+Todas se pueden fijar antes de llamar al script, por ejemplo `matlab -batch "grilla = 'completa'; correr_argentina"`.
+
+Resultados: con grilla chica en `resultados_prueba/argentina_chica/`, con las otras en `resultados/argentina_<grilla>/` (con `gamma` se agrega `_gamma<valor>`, y con `talento_fino` la carpeta termina en `_grilla_fina`). Guarda la tabla (`argentina_tabla.csv`), la curva (`argentina_curva.csv`: ratio, precios y PTF de cada ϕ), todo junto en `argentina.mat` y el gráfico de la curva con el dato (`argentina_curva.png`). Las funciones están en `argentina/`: `resolver_phi.m` (un equilibrio y sus medidas), `calibrar_phi.m`, `tabla_argentina.m` y `grafico_argentina.m`.
 
 Con la grilla completa tarda unos 32 minutos (4 a 5 minutos por equilibrio); con la chica, menos de 3. Resultado con la grilla completa; todos los ϕ convergen (error ≤ 6e-5):
 

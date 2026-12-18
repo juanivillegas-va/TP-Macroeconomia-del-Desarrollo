@@ -26,27 +26,42 @@
 %             Para 3.7, el gamma argentino: phi = 1 y el phi argentino se
 %             resuelven con ese gamma (la comparacion es Argentina con su
 %             persistencia, con y sin friccion financiera).
+%   talento_fino  true: grilla de talento con la celda de abajo partida en
+%             cinco (grilla_fina/, paso 5 del README), con 4 nodos mas por
+%             sector. Es la que usan el punto 2 y las transiciones del punto 3.
+%   guess_barrido  precios (r, w, pS) de partida del barrido de phi.
+%
+% Las opciones se pueden fijar antes de llamar al script, por ejemplo
+%   matlab -batch "grilla = 'completa'; gamma = 0.845; correr_argentina"
+%
+% OJO: si se corta con Ctrl+C usando talento_fino, correr
+% rmpath(fullfile(pwd, 'grilla_fina')) antes de cualquier otro script.
 %
 % Resultados: grilla chica -> resultados_prueba/argentina_chica/
 %             otras        -> resultados/argentina_<grilla>/
-%             (con gamma: argentina_<grilla>_gamma<valor>/)
+%             (con gamma: argentina_<grilla>_gamma<valor>/; con talento_fino
+%             la carpeta termina en _grilla_fina)
 %   argentina_curva.csv  el barrido (y los phi de la calibracion): ratio,
 %                        precios, PTF y error de cada phi
 %   argentina_tabla.csv  phi = 1 contra el phi de cada periodo
 %   argentina.mat        todo lo anterior, con las medidas completas
 %   argentina_curva.png  la curva, el dato y el phi argentino
 
-grilla   = 'chica';
-datos    = 0.28;
-periodos = {'1991-2000'};
-phis     = 0.10:-0.01:0.05;
-tol_dato = 0.002;
-tol      = 1e-4;
-maxit    = 4;       % intentos de calibrar_phi para acercarse al dato
-detalle  = false;
-gamma    = [];
+if ~exist('grilla', 'var'),   grilla   = 'chica'; end
+if ~exist('datos', 'var'),    datos    = 0.28; end
+if ~exist('periodos', 'var'), periodos = {'1991-2000'}; end
+if ~exist('phis', 'var'),     phis     = 0.10:-0.01:0.05; end
+if ~exist('tol_dato', 'var'), tol_dato = 0.002; end
+if ~exist('tol', 'var'),      tol      = 1e-4; end
+if ~exist('maxit', 'var'),    maxit    = 4; end      % intentos de calibrar_phi para acercarse al dato
+if ~exist('detalle', 'var'),  detalle  = false; end
+if ~exist('gamma', 'var'),    gamma    = []; end
+if ~exist('talento_fino', 'var'),  talento_fino  = true; end
+if ~exist('guess_barrido', 'var'), guess_barrido = [-0.043 0.643 0.726]; end
 
 aqui = fileparts(mfilename('fullpath'));
+fina = fullfile(aqui, 'grilla_fina');
+if any(strcmp(strsplit(path, pathsep), fina)), rmpath(fina); end
 addpath(fullfile(aqui, 'modelo_base'), fullfile(aqui, 'argentina'));
 if numel(datos) ~= numel(periodos), error('datos y periodos tienen que tener el mismo largo'); end
 
@@ -57,12 +72,17 @@ switch grilla
     case 'completa'    % la de parametros.m
     otherwise, error('grilla tiene que ser chica, intermedia o completa');
 end
+if talento_fino
+    addpath(fina);           % grilla_talento.m con la celda de abajo partida
+    prm.Nz = prm.Nz + 4;
+end
 if strcmp(grilla, 'chica'), base = fullfile(aqui, 'resultados_prueba'); else, base = fullfile(aqui, 'resultados'); end
 salida = fullfile(base, ['argentina_' grilla]);
 if ~isempty(gamma)
     prm.gamma = gamma;
     salida = sprintf('%s_gamma%.3f', salida, gamma);
 end
+if talento_fino, salida = [salida '_grilla_fina']; end
 if ~exist(salida, 'dir'), mkdir(salida); end
 
 gr = grillas(prm);
@@ -77,7 +97,7 @@ m1 = resolver_phi(prm, gr, 1, [0.04 o.w o.pS], [], pS_ref, tol, detalle);
 % 2) Barrido de phi hacia abajo
 fprintf('\n===== Barrido de phi (%d valores, de %.2f a %.2f)\n', numel(phis), phis(1), phis(end));
 curva = cell(1, numel(phis)); sts = cell(1, numel(phis));
-guess = [-0.043 0.643 0.726]; st = [];
+guess = guess_barrido; st = [];
 for i = 1:numel(phis)
     [m, st_i] = resolver_phi(prm, gr, phis(i), guess, st, pS_ref, tol, detalle);
     curva{i} = m; sts{i} = st_i;
@@ -127,4 +147,5 @@ try
 catch err
     fprintf('No se pudo hacer el grafico (%s). Las tablas quedaron guardadas.\n', err.message);
 end
+if talento_fino, rmpath(fina); end   % vuelve a la grilla de talento original
 fprintf('\nListo en %.0f s. Resultados en %s\n', toc(t_total), salida);
